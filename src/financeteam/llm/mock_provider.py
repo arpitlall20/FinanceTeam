@@ -36,7 +36,7 @@ class MockProvider(LLMProvider):
         self._n += 1
         return f"mock_call_{self._n}"
 
-    def complete(self, *, system, messages, tools, model, max_tokens=None, temperature=0.0) -> LLMResponse:
+    def complete(self, *, system, messages, tools, model, max_tokens=None, temperature=None) -> LLMResponse:
         first_text = " ".join(b.get("text", "") for b in messages[0]["content"] if b["type"] == "text")
         m = re.search(r"\b(\d{4}-\d{2})\b", first_text)
         period = m.group(1) if m else "2026-11"

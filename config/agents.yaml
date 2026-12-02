@@ -13,7 +13,7 @@ defaults:
   provider: anthropic          # see config/models.yaml
   model: claude-sonnet-5-5
   max_turns: 8                 # max tool-use round trips per task
-  temperature: 0
+  # temperature: optional. Leave it out — newer Claude models and SDKs don't accept it.
 
 agents:
   # ------------------------------------------------------------------ FINANCE (reports to CFO)

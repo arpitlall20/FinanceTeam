@@ -82,7 +82,7 @@ class Agent:
 
         for _ in range(int(self.cfg.get("max_turns", 8))):
             resp = self.provider.complete(system=self.system_prompt(), messages=messages, tools=tools,
-                                          model=self.model, temperature=float(self.cfg.get("temperature", 0)))
+                                          model=self.model, temperature=self.cfg.get("temperature"))
             for k in ("input_tokens", "output_tokens"):
                 result.usage[k] += resp.usage.get(k, 0)
             self._log_usage(resp.usage, run_id)
