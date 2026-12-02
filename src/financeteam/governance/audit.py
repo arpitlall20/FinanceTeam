@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
 GENESIS = "0" * 64
+_LOCK = threading.Lock()   # the web app runs agents in background threads
 
 
 def _hash(prev: str, body: dict[str, Any]) -> str:
@@ -39,19 +41,20 @@ class AuditLog:
 
     def record(self, event: str, actor: str, data: dict[str, Any] | None = None,
                run_id: str | None = None) -> dict[str, Any]:
-        prev = self._last_hash()
-        body = {
-            "ts": datetime.now(timezone.utc).isoformat(),
-            "event": event,
-            "actor": actor,
-            "run_id": run_id,
-            "data": data or {},
-            "prev_hash": prev,
-        }
-        rec = {**body, "hash": _hash(prev, body)}
-        with self.path.open("a") as f:
-            f.write(json.dumps(rec, default=str) + "\n")
-        return rec
+        with _LOCK:
+            prev = self._last_hash()
+            body = {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "event": event,
+                "actor": actor,
+                "run_id": run_id,
+                "data": data or {},
+                "prev_hash": prev,
+            }
+            rec = {**body, "hash": _hash(prev, body)}
+            with self.path.open("a") as f:
+                f.write(json.dumps(rec, default=str) + "\n")
+            return rec
 
     def records(self) -> Iterator[dict[str, Any]]:
         if not self.path.exists():

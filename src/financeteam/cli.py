@@ -7,6 +7,7 @@
     financeteam approvals list | show ID | approve ID --as arpit | reject ID --as arpit --reason "..."
     financeteam audit verify | tail
     financeteam it health | access-review | usage
+    financeteam web [--port 8000]                    # open the web app in your browser
 
 Note on identity: `--as` is a placeholder for local use. In production, approvals come from an
 authenticated channel (SSO / Entra ID / Slack approval buttons) — see docs/SECURITY.md.
@@ -124,6 +125,17 @@ def cmd_it(rt, args) -> None:
     _p(usage_report(rt))
 
 
+def cmd_web(rt, args) -> None:
+    import threading
+    import webbrowser
+
+    from .web.server import serve
+
+    if not args.no_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{args.port}")).start()
+    serve(host=args.host, port=args.port, rt=rt)
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="financeteam", description="Agentic finance team with human governance.")
     ap.add_argument("--provider", help="override model provider for all agents (anthropic|openai_compatible|mock)")
@@ -160,6 +172,12 @@ def build_parser() -> argparse.ArgumentParser:
     it = sub.add_parser("it")
     it.add_argument("action", choices=["health", "access-review", "usage"])
     it.set_defaults(fn=cmd_it)
+
+    w = sub.add_parser("web", help="start the web app")
+    w.add_argument("--port", type=int, default=8000)
+    w.add_argument("--host", default="127.0.0.1")
+    w.add_argument("--no-browser", action="store_true")
+    w.set_defaults(fn=cmd_web)
     return ap
 
 
