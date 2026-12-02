@@ -5,46 +5,64 @@ materiality:
   percent: 10             # ...or above this % change
 
 approvals:
-  # Who must approve an action an agent requests. Rules are checked top to bottom;
-  # the first matching rule applies. "distinct_approvers" enforces dual control.
+  # How every agent request is decided:
+  #   1. An agent reviewer (agent_review) checks it and recommends APPROVE / REJECT / NEEDS_INFO.
+  #   2. A person holding one of final_approver_roles gives the FINAL decision, after reading a
+  #      detailed brief and confirming they have read it. Agents can never give final approval.
+  # Rules are checked top to bottom; the first match applies.
   rules:
     - action: post_journal_entry
       max_amount: 10000
-      any_of_roles: [CFO, FINANCIAL_CONTROLLER]
-      distinct_approvers: 1
-    - action: post_journal_entry
-      any_of_roles: [CFO, FINANCIAL_CONTROLLER, EXTERNAL_APPROVER]
-      distinct_approvers: 2           # above 10k: two different people must sign
+      final_approver_roles: [CFO]
+      agent_review: financial_controller
+    - action: post_journal_entry          # above 10k: flagged HIGH VALUE in the brief
+      final_approver_roles: [CFO]
+      agent_review: financial_controller
+      risk_flag: "High value (over 10,000)"
     - action: report_signoff
-      any_of_roles: [CFO]
-      distinct_approvers: 1
+      final_approver_roles: [CFO]
+      agent_review: financial_controller
     - action: exception_review
-      any_of_roles: [CFO, FINANCIAL_CONTROLLER]
-      distinct_approvers: 1
+      final_approver_roles: [CFO]
+      agent_review: financial_controller
     - action: access_change
-      any_of_roles: [CTO, SECURITY_OFFICER]
-      distinct_approvers: 1
-    - action: "*"                    # anything else: CFO or CTO
-      any_of_roles: [CFO, CTO]
-      distinct_approvers: 1
+      final_approver_roles: [CTO]
+      agent_review: security_officer
+    - action: "*"
+      final_approver_roles: [CFO, CTO]
+      agent_review: financial_controller
 
-restricted_accounts:            # entries to these always need 2 approvers
-  - "3000"                      # Equity
-  - "2500"                      # Related-party loans
+restricted_accounts:            # entries to these are flagged HIGH RISK in the brief
+  "3000": Equity
+  "2500": Related-party loans
+
+# Used by the approval brief to explain the effect of each journal line in plain English.
+# Key = first digit of the account number.
+chart_of_accounts:
+  "1": asset
+  "2": liability
+  "3": equity
+  "4": income
+  "5": expense
+  "6": expense
+  "7": expense
+  "8": expense
+  "9": expense
 
 journal_rules:
   must_balance: true
   require_evidence: true        # every proposed entry must cite a reference/document
 
 segregation_of_duties:
-  # Pairs of roles one person should not hold at once. Violations are reported as
-  # warnings by `financeteam it access-review` with the required mitigation.
   conflicting_roles:
     - roles: [CFO, CTO]
       risk: >
         One person can both change agent permissions/integrations (CTO) and approve
         financial postings (CFO).
       mitigation: >
-        High-value entries require a second, independent approver (EXTERNAL_APPROVER or
-        FINANCIAL_CONTROLLER); changes to config/agents.yaml and config/policies.yaml are
-        logged in git and reviewed at month-end by the external approver.
+        Every request is reviewed by an independent agent before final approval, every
+        decision is in the tamper-evident audit log, and config changes go through pull requests.
+      accepted:                 # a risk the owner has knowingly accepted shows as "info"
+        by: arpit
+        date: "2026-12-02"
+        note: Final approval stays with Arpit; agents review first.

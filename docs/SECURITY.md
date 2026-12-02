@@ -14,7 +14,8 @@
 | Prompt injection through invoice text or descriptions | Ground rules in every prompt; write tools gated by approval; the auditor re-performs the work; security findings logged |
 | An agent invents numbers | Numbers come only from tools; the auditor re-performs them; the reporter must mark anything unverified |
 | Leaked API key | `.env` is git-ignored; secret manager in production; quarterly rotation; separate keys per environment |
-| One person with too much power (CFO + CTO) | Dual control above $10k; config changes by PR; monthly external review (see GOVERNANCE.md) |
+| One person with too much power (CFO + CTO) | Accepted risk. An independent agent reviews every request, every decision is logged with the brief shown, and config changes go through pull requests (see GOVERNANCE.md) |
+| Approving without understanding | A detailed brief is built in code for every request, and approval requires confirming you have read it |
 | Tampering with the audit log | Hash chain plus `financeteam audit verify`, and a write-once off-site copy |
 | Vendor or model risk | Provider-neutral design; fallback provider; vendor review by the Security Officer |
 | Sensitive data sent to a model provider | Send agents only the data they need; check the provider's data-retention terms; consider zero-retention agreements for production |

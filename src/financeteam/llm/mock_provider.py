@@ -5,7 +5,8 @@ Behaviour:
   2. If a tool result contains "suggested_entries" and post_journal_entry is available,
      proposes those entries (which the governance layer turns into approval requests).
   3. Then answers with a plain summary of the tool results. If the task asks for a
-     verdict JSON, it appends {"verdict": "PASS", ...}.
+     verdict JSON it appends {"verdict": "PASS", ...}; for a reviewer recommendation it
+     appends {"recommendation": "APPROVE", ...}.
 """
 
 from __future__ import annotations
@@ -81,4 +82,7 @@ class MockProvider(LLMProvider):
         text = "\n".join(lines)
         if '"verdict"' in first_text or '"verdict"' in system:
             text += '\n\n{"verdict": "PASS", "findings": []}'
+        elif '"recommendation"' in first_text or '"recommendation"' in system:
+            text += ('\n\n{"recommendation": "APPROVE", "reasons": ["[mock] Balanced, evidence cited, '
+                     'not a duplicate."], "questions_for_approver": []}')
         return LLMResponse(text=text, usage=usage, model="mock")

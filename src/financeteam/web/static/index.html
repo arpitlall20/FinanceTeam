@@ -89,6 +89,13 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .progress i{width:28px;height:6px;border-radius:3px;background:#e4e7ec;display:block}
 .progress i.on{background:var(--ok)}
 details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:10px}
+.brief{margin-top:14px;border-top:1px solid var(--line)}
+.bsec{padding:12px 0;border-bottom:1px dashed var(--line)}
+.bh{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:650;margin-bottom:6px;display:flex;gap:8px;align-items:center}
+.review{background:#f7f9ff;border:1px solid #dfe6fb;border-radius:8px;padding:12px 14px;margin:12px 0}
+.check-row{padding:3px 0}
+.ack{display:flex;gap:8px;align-items:flex-start;background:#fffbea;border:1px solid #f5e2a8;border-radius:8px;padding:10px 12px;margin-top:12px;font-size:13px;cursor:pointer}
+.ack input{margin-top:3px}
 pre{background:#0f1729;color:#dbe3f4;padding:14px;border-radius:8px;overflow:auto;font:12px/1.5 var(--mono);max-height:520px}
 
 /* runs */
@@ -266,52 +273,90 @@ function journalTable(payload) {
     ${payload.evidence ? `<div class="small muted" style="margin-top:8px">Evidence: ${esc(payload.evidence)}</div>` : ""}`;
 }
 
+function briefHtml(a) {
+  const b = a.brief;
+  if (!b) return journalTable(a.payload);   // requests created before briefs existed
+  const icon = st => ({pass: "✅", warn: "⚠️", fail: "❌"}[st] || "•");
+  const rv = a.agent_review;
+  const recCls = {APPROVE: "b-ok", REJECT: "b-bad", NEEDS_INFO: "b-warn"}[rv && rv.recommendation] || "b-warn";
+  const effect = (b.effect || []).length ? `<div class="bsec"><div class="bh">Effect on the accounts</div>
+      <table><tr><th></th><th>Account</th><th>Type</th><th class="num">Amount</th><th>In plain English</th></tr>
+      ${b.effect.map(e => `<tr><td>${esc(e.side)}</td><td><span class="mono">${esc(e.account)}</span> ${esc(e.account_name)}</td>
+        <td>${esc(e.type)}</td><td class="num">${money(e.amount)}</td><td>${esc(e.plain_english)}</td></tr>`).join("")}</table>
+      <div style="margin-top:8px"><b>Profit:</b> ${esc(b.profit_effect)}</div>
+      <div><b>Balance sheet:</b> ${(b.balance_sheet_effect || []).map(esc).join("; ")}</div>
+      ${a.payload && a.payload.evidence ? `<div class="small muted" style="margin-top:6px">Evidence: ${esc(a.payload.evidence)}</div>` : ""}</div>` : "";
+  return `<div class="brief">
+    <div class="bsec"><div class="bh">What you are approving</div><div>${esc(b.what)}</div>
+      <div class="small muted" style="margin-top:4px">${esc(b.why || "")}</div>
+      ${b.document ? `<div style="margin-top:6px"><a href="#/runs/${esc(a.run_id)}">Read the report before approving →</a></div>` : ""}</div>
+    ${effect}
+    ${(b.findings || []).length ? `<div class="bsec"><div class="bh">Reviewer's findings</div><ul>${b.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>` : ""}
+    ${b.inputs ? `<div class="bsec"><div class="bh">Inputs</div><pre>${esc(JSON.stringify(b.inputs, null, 2))}</pre></div>` : ""}
+    <div class="bsec"><div class="bh">Where it goes</div>${esc(b.system_effect)}</div>
+    <div class="bsec"><div class="bh">Checks</div>${(b.checks || []).map(c => `<div class="check-row">${icon(c.status)} <b>${esc(c.check)}</b> <span class="muted">— ${esc(c.detail)}</span></div>`).join("")}</div>
+    ${(b.risks || []).length ? `<div class="banner bad" style="margin:12px 0 0"><b>Risks:</b> ${b.risks.map(esc).join(" · ")}</div>` : ""}
+    ${rv ? `<div class="review"><div class="bh" style="color:var(--ink)">${esc(rv.title || rv.agent || "Reviewer")} agent recommends
+        <span class="badge ${recCls}">${esc(String(rv.recommendation).replace("_", " "))}</span></div>
+        ${(rv.reasons || []).length ? `<ul style="margin:4px 0">${rv.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+        ${(rv.questions || []).length ? `<div class="small"><b>Questions for you:</b><ul style="margin:4px 0">${rv.questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>` : ""}
+        ${rv.notes ? `<details><summary>Full review notes</summary><div class="out">${md(rv.notes)}</div></details>` : ""}
+        <div class="small muted" style="margin-top:6px">A recommendation only. The final decision is yours.</div></div>` : ""}
+    <div class="grid g2" style="gap:0 24px">
+      <div class="bsec"><div class="bh">If you approve</div>${esc(b.if_approved)}</div>
+      <div class="bsec"><div class="bh">If you reject</div>${esc(b.if_rejected)}</div></div>
+  </div>`;
+}
+
 function approvalCard(a) {
   const need = a.rule.distinct_approvers || 1;
-  const have = a.approvals.length;
   const label = {post_journal_entry: "Journal entry", report_signoff: "Report sign-off",
                  exception_review: "Exception review", access_change: "Access change"}[a.action] || a.action;
   const pending = a.status === "pending";
+  const rv = a.agent_review;
+  const recCls = {APPROVE: "b-ok", REJECT: "b-bad", NEEDS_INFO: "b-warn"}[rv && rv.recommendation] || "b-warn";
   const who = a.approvals.map(x => `${esc(x.person)} (${esc(x.role)})`).join(", ");
-  let extra = journalTable(a.payload);
-  if (a.action === "exception_review" && a.payload.findings)
-    extra = `<ul class="small">${a.payload.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
-  if (a.action === "report_signoff" && a.run_id)
-    extra = `<div style="margin-top:10px"><a href="#/runs/${esc(a.run_id)}">Open the report →</a></div>`;
   return `<div class="apr" data-id="${esc(a.id)}">
     <div class="top">
       <div style="flex:1">
-        <div class="row"><span class="title">${esc(label)}</span>${statusBadge(a.status)}
-          ${a.rule.reason ? `<span class="badge b-warn">${esc(a.rule.reason)}</span>` : ""}</div>
-        <div style="margin-top:4px">${esc(a.summary)}</div>
-        <div class="meta">Requested by <b>${esc(a.requested_by)}</b> · ${when(a.created_at)} · ${esc(a.id)}
+        <div class="row"><span class="title">${esc((a.brief && a.brief.headline) || label)}</span>${statusBadge(a.status)}
+          ${rv ? `<span class="badge ${recCls}">${esc(rv.title || "Reviewer")}: ${esc(String(rv.recommendation).replace("_", " "))}</span>` : ""}
+          ${(a.rule.risk_flags || []).map(f => `<span class="badge b-bad">${esc(f)}</span>`).join("")}</div>
+        <div class="meta">${esc(label)} · requested by <b>${esc(a.requested_by)}</b> · ${when(a.created_at)} · ${esc(a.id)}
           ${a.run_id ? ` · run <a href="#/runs/${esc(a.run_id)}">${esc(a.run_id)}</a>` : ""}</div>
-        <div class="meta">Needs ${need} approver${need > 1 ? "s" : ""} from ${a.rule.any_of_roles.map(esc).join(" / ")}
-          ${who ? ` · approved by ${who}` : ""}</div>
-        <div class="progress">${Array.from({length: need}, (_, i) => `<i class="${i < have ? "on" : ""}"></i>`).join("")}</div>
+        <div class="meta">Final approval: ${esc((a.brief && a.brief.final_approver) || a.rule.any_of_roles.join(" / "))}${who ? ` · approved by ${who}` : ""}</div>
       </div>
       ${a.amount != null ? `<div class="amt">${STATE.currency} ${money(a.amount)}</div>` : ""}
     </div>
-    ${extra}
+    ${pending ? briefHtml(a) : `<details><summary>Brief</summary>${briefHtml(a)}</details>`}
     ${a.rejection ? `<div class="banner bad" style="margin:12px 0 0">Rejected by ${esc(a.rejection.person)}: ${esc(a.rejection.reason)}</div>` : ""}
     ${a.result && a.status !== "pending" ? `<details><summary>Result</summary><pre>${esc(JSON.stringify(a.result, null, 2))}</pre></details>` : ""}
-    ${pending ? `<div class="actions">
-        <input placeholder="Note (optional) or reason for rejecting" class="note">
-        <button class="good" data-act="approve">Approve</button>
+    ${pending ? `<label class="ack"><input type="checkbox" class="ack-box">
+        <span>I have read this brief and give <b>final approval</b> as ${esc(a.rule.any_of_roles.join(" / "))}.
+        ${need > 1 ? `(${need} approvers needed.)` : ""}</span></label>
+      <div class="actions">
+        <input placeholder="Note (optional) — or the reason, if you reject" class="note">
+        <button class="good" data-act="approve" disabled>Approve</button>
         <button class="bad" data-act="reject">Reject</button></div>` : ""}
   </div>`;
 }
 function bindApprovalActions(root, after) {
+  root.querySelectorAll(".apr .ack-box").forEach(box => box.onchange = () => {
+    box.closest(".apr").querySelector('[data-act="approve"]').disabled = !box.checked;
+  });
   root.querySelectorAll(".apr [data-act]").forEach(btn => btn.onclick = async () => {
     if (!needPerson()) return;
     const card = btn.closest(".apr"), id = card.dataset.id, note = card.querySelector(".note").value.trim();
     const act = btn.dataset.act;
     if (act === "reject" && !note) return toast("Type a reason before rejecting", true);
+    const acknowledged = card.querySelector(".ack-box").checked;
+    if (act === "approve" && !acknowledged) return toast("Tick the box to confirm you've read the brief", true);
     card.querySelectorAll("button").forEach(b => b.disabled = true);
     try {
-      const r = await api(`/api/approvals/${id}/${act}`, act === "approve" ? {person: STATE.person, note} : {person: STATE.person, reason: note});
-      toast(act === "reject" ? "Rejected" : r.status === "executed" ? "Approved and executed" :
-            `Approval recorded (${r.approvals.length}/${r.rule.distinct_approvers}) — waiting for another approver`);
+      const r = await api(`/api/approvals/${id}/${act}`,
+        act === "approve" ? {person: STATE.person, note, acknowledged} : {person: STATE.person, reason: note});
+      toast(act === "reject" ? "Rejected" : r.status === "executed" ? "Approved and done" :
+            `Approval recorded (${r.approvals.length}/${r.rule.distinct_approvers})`);
       refreshCount(); after();
     } catch (e) { toast(e.message, true); card.querySelectorAll("button").forEach(b => b.disabled = false); }
   });
@@ -360,7 +405,9 @@ const PAGES = {
       <div class="grid g2" style="margin-top:16px">
         <div class="card"><h2>Needs your attention <span class="right"><a href="#/approvals">All approvals →</a></span></h2>
           ${pend.length ? pend.slice(0, 5).map(a => `<div class="list-item row">
-              <div style="flex:1"><b>${esc(a.summary)}</b><div class="small muted">${esc(a.requested_by)} · needs ${a.rule.distinct_approvers} from ${a.rule.any_of_roles.map(esc).join("/")}</div></div>
+              <div style="flex:1"><b>${esc(a.summary)}</b><div class="small muted">${esc(a.requested_by)}
+                ${a.agent_review ? ` · ${esc(a.agent_review.title || "reviewer")} recommends <b>${esc(String(a.agent_review.recommendation).replace("_", " "))}</b>` : ""}
+                · final approval: ${a.rule.any_of_roles.map(esc).join("/")}</div></div>
               ${a.amount != null ? `<b>${money(a.amount)}</b>` : ""}</div>`).join("")
             : '<div class="empty">Nothing waiting for you 🎉</div>'}
           ${issues.filter(i => i.status === "fail").map(i => `<div class="list-item"><span class="badge b-bad">IT</span> <b>${esc(i.check)}</b> <span class="small muted">${esc(i.detail)}</span></div>`).join("")}
@@ -380,7 +427,8 @@ const PAGES = {
     const items = await api(`/api/approvals?status=${tab}`);
     v.innerHTML = `<div class="tabs">${["pending", "all"].map(t => `<button class="${t === tab ? "on" : ""}" data-t="${t}">${t === "pending" ? "Waiting" : "History"}</button>`).join("")}</div>
       ${tab === "pending" && items.some(a => (a.rule.distinct_approvers || 1) > 1)
-        ? '<div class="banner warn">Some items need two different people (dual control). Add a second approver in config/org.yaml if one isn\'t set up yet.</div>' : ""}
+        ? '<div class="banner warn">Some items need more than one approver.</div>' : ""}
+      ${tab === "pending" && items.length ? '<div class="banner ok">Each request has been checked by a reviewing agent. Read the brief, tick the box, then approve or reject. Only you can give final approval.</div>' : ""}
       ${items.length ? items.map(approvalCard).join("") : `<div class="card empty">${tab === "pending" ? "Nothing waiting for approval." : "No approvals yet."}</div>`}`;
     v.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { store.set("ft.aprTab", b.dataset.t); route(); });
     bindApprovalActions(v, () => route());
@@ -467,8 +515,12 @@ const PAGES = {
         <div class="small muted" style="margin-top:6px">${esc(a.provider)} · ${esc(a.model)}</div></div>`).join("");
     v.innerHTML = `<div class="card"><h2>Leadership</h2><div class="grid g2">
         ${org.people.map(p => `<div class="person"><div class="avatar ${p.placeholder ? "ph" : ""}">${esc(initials(p.name))}</div>
-          <div><b>${esc(p.name)}</b> ${p.placeholder ? '<span class="badge b-warn">to fill</span>' : ""}
-          <div class="small muted">${p.roles.map(r => esc(org.roles[r]?.title || r)).join(" · ")}</div></div></div>`).join("")}</div></div>
+          <div><b>${esc(p.name)}</b> <span class="badge b-ok">final approver</span> ${p.placeholder ? '<span class="badge b-warn">to fill</span>' : ""}
+          <div class="small muted">${p.roles.map(r => esc(org.roles[r]?.title || r)).join(" · ")}</div></div></div>`).join("")}
+        ${Object.entries(org.agent_roles || {}).map(([role, agent]) => `<div class="person"><div class="avatar" style="background:#7a5af8">AI</div>
+          <div><b>${esc(org.roles[role]?.title || role)}</b> <span class="badge b-info">agent</span>
+          <div class="small muted">Held by the <span class="mono">${esc(agent)}</span> agent · reviews &amp; recommends, cannot approve</div></div></div>`).join("")}
+        </div></div>
       <div class="grid g2" style="margin-top:16px">
         <div class="card"><h2>Finance agents <span class="right">led by the CFO</span></h2><div class="grid">${dept("finance")}</div></div>
         <div class="card"><h2>IT agents <span class="right">led by the CTO</span></h2><div class="grid">${dept("it")}</div>
