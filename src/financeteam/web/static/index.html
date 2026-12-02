@@ -121,6 +121,12 @@ pre{background:#0f1729;color:#dbe3f4;padding:14px;border-radius:8px;overflow:aut
 .banner.warn{background:var(--warn-soft);color:var(--warn);border:1px solid #f9d9b6}
 .banner.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe6d4}
 .banner.bad{background:var(--bad-soft);color:var(--bad);border:1px solid #f4c5c0}
+.keybox{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.keybox input{flex:1;min-width:280px;font-family:var(--mono)}
+.result{margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px}
+.result.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe6d4}
+.result.bad{background:var(--bad-soft);color:var(--bad);border:1px solid #f4c5c0}
+.result.info{background:var(--accent-soft);color:var(--accent);border:1px solid #c9d6ff}
 .person{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .avatar{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
 .avatar.ph{background:#d0d5dd}
@@ -140,7 +146,7 @@ pre{background:#0f1729;color:#dbe3f4;padding:14px;border-radius:8px;overflow:aut
     <a href="#/team" data-nav="team">◉ Team</a>
     <a href="#/it" data-nav="it">⚙ IT &amp; Security</a>
     <a href="#/audit" data-nav="audit">≡ Audit trail</a>
-    <a href="#/settings" data-nav="settings">⌘ Configuration</a>
+    <a href="#/settings" data-nav="settings">⌘ Settings</a>
   </nav>
   <div class="side-foot">Model: <span id="provider">…</span></div>
 </aside>
@@ -253,6 +259,9 @@ function renderJobs() {
 }
 
 // ---------------------------------------------------------------- shared bits
+async function refreshProvider() {
+  try { const o = await api("/api/overview"); $("#provider").textContent = o.provider; } catch {}
+}
 async function refreshCount() {
   try {
     const p = await api("/api/approvals?status=pending");
@@ -392,6 +401,8 @@ const PAGES = {
     const hs = o.health_summary, last = o.recent_runs[0];
     const issues = o.health.filter(c => c.status !== "ok");
     v.innerHTML = `
+      ${o.mode === "demo" ? `<div class="banner warn">You're in <b>demo mode</b> — agents use an offline mock model, so their answers are just raw data.
+        <a href="#/settings">Connect Claude in Settings →</a></div>` : ""}
       <div class="grid g4">
         <div class="card kpi"><div class="label">Awaiting approval</div><div class="value">${o.pending_approvals}</div>
           <div class="sub">${STATE.currency} ${money(o.pending_amount)} in journals · <a href="#/approvals">review</a></div></div>
@@ -564,16 +575,101 @@ const PAGES = {
   async settings(v) {
     const names = ["org", "agents", "policies", "models", "integrations"];
     const cur = store.get("ft.cfg", "org");
-    const cfg = await api(`/api/config/${cur}`);
-    v.innerHTML = `<div class="banner warn">Read-only view. Edit these files in VS Code (folder <span class="mono">config/</span>), then restart the web app. Changes should go through a pull request so there's a record.</div>
-      <div class="tabs">${names.map(n => `<button class="${n === cur ? "on" : ""}" data-n="${n}">${n}.yaml</button>`).join("")}</div>
-      <pre style="max-height:none">${esc(cfg.text)}</pre>`;
+    const [ai, cfg] = await Promise.all([api("/api/settings/ai"), api(`/api/config/${cur}`)]);
+    const a = ai.providers.anthropic, o = ai.providers.openai_compatible;
+    const live = ai.mode === "live";
+    v.innerHTML = `
+      <div class="card"><h2>AI model connection
+          <span class="right">${live ? '<span class="badge b-ok">Live — agents use Claude</span>' : '<span class="badge b-warn">Demo mode — offline mock model</span>'}</span></h2>
+        <div class="small muted" style="margin-bottom:14px">Paste your key, click <b>Test</b> to check it with Claude, then <b>Save &amp; use</b>.
+          The key is kept only on this computer, in the hidden <span class="mono">.env</span> file, which is never uploaded to GitHub. It is never shown in full again.</div>
+        <div class="bh">Claude (Anthropic) API key</div>
+        <div class="row small" style="margin-bottom:8px">Current key: ${a.configured ? `<span class="mono">${esc(a.masked)}</span> <span class="badge b-ok">saved</span>` : '<span class="badge">not set</span>'}
+          <span class="muted">· agents use ${a.agent_models.map(m => `<span class="mono">${esc(m)}</span>`).join(", ")}</span></div>
+        <div class="keybox">
+          <input type="password" id="ai-key" placeholder="sk-ant-api03-…" autocomplete="off" spellcheck="false">
+          <button id="ai-show" title="Show / hide">👁</button>
+          <button id="ai-test">Test</button>
+          <button class="primary" id="ai-save">Save &amp; use</button>
+        </div>
+        <div id="ai-result"></div>
+        <div class="row" style="margin-top:16px">
+          ${a.configured && !live ? '<button class="primary" id="ai-live">Use Claude now</button>' : ""}
+          ${live ? '<button id="ai-demo">Switch to demo mode</button>' : ""}
+          ${a.configured ? '<button class="bad" id="ai-remove">Remove saved key</button>' : ""}
+          <span class="spacer"></span>
+          <a href="${esc(a.console)}" target="_blank" rel="noopener">Get a key: console.anthropic.com → API keys ↗</a>
+        </div>
+        <details style="margin-top:16px"><summary>Use a different provider (OpenAI-compatible: OpenAI, Azure OpenAI, Ollama…)</summary>
+          <div class="small muted" style="margin:8px 0">Saving a key here doesn't switch agents over — choose the provider per agent in <span class="mono">config/agents.yaml</span>.
+            Current: ${o.configured ? `<span class="mono">${esc(o.masked)}</span>` : "not set"}${o.base_url ? ` · ${esc(o.base_url)}` : ""}</div>
+          <div class="keybox"><input type="password" id="oa-key" placeholder="API key" autocomplete="off">
+            <input id="oa-base" placeholder="Base URL, e.g. https://api.openai.com/v1" value="${esc(o.base_url || "")}">
+            <button id="oa-test">Test</button><button id="oa-save">Save</button></div>
+          <div id="oa-result"></div>
+        </details>
+      </div>
+      <div class="card" style="margin-top:16px"><h2>Configuration files <span class="right small muted">read-only</span></h2>
+        <div class="small muted" style="margin-bottom:10px">Edit these in VS Code (folder <span class="mono">config/</span>), then restart the app.</div>
+        <div class="tabs">${names.map(n => `<button class="${n === cur ? "on" : ""}" data-n="${n}">${n}.yaml</button>`).join("")}</div>
+        <pre style="max-height:none">${esc(cfg.text)}</pre></div>`;
     v.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { store.set("ft.cfg", b.dataset.n); route(); });
+
+    const show = (el, r) => {
+      const ok = r.ok;
+      el.innerHTML = `<div class="result ${ok ? "ok" : "bad"}">${ok ? "✅" : "❌"} ${esc(r.detail || r.error || "")}
+        ${ok && r.models && r.models.length ? `<div class="small" style="margin-top:4px;opacity:.8">${r.models.length} models available to this key.</div>` : ""}</div>`;
+    };
+    const busy = (el, msg) => el.innerHTML = `<div class="result info"><span class="spin" style="display:inline-block;vertical-align:-2px;margin-right:6px"></span>${msg}</div>`;
+    const key = () => $("#ai-key").value.trim();
+    $("#ai-show").onclick = () => { const i = $("#ai-key"); i.type = i.type === "password" ? "text" : "password"; };
+    $("#ai-test").onclick = async () => {
+      if (!key()) return toast("Paste your API key first", true);
+      busy($("#ai-result"), "Testing the key with Claude…");
+      try { show($("#ai-result"), await api("/api/settings/ai/test", {provider: "anthropic", api_key: key()})); }
+      catch (e) { show($("#ai-result"), {ok: false, detail: e.message}); }
+    };
+    $("#ai-save").onclick = async () => {
+      if (!key()) return toast("Paste your API key first", true);
+      if (!needPerson()) return;
+      busy($("#ai-result"), "Testing and saving…");
+      try {
+        const r = await api("/api/settings/ai/save", {provider: "anthropic", api_key: key(), person: STATE.person});
+        $("#ai-key").value = "";
+        toast("Key saved — agents now use Claude");
+        refreshProvider(); await route();
+        show($("#ai-result"), r);
+      } catch (e) { show($("#ai-result"), {ok: false, detail: e.message}); }
+    };
+    const post = async (path, body, msg) => {
+      if (!needPerson()) return;
+      try { await api(path, {...body, person: STATE.person}); toast(msg); refreshProvider(); route(); }
+      catch (e) { toast(e.message, true); }
+    };
+    if ($("#ai-live")) $("#ai-live").onclick = () => post("/api/settings/ai/mode", {mode: "live"}, "Agents now use Claude");
+    if ($("#ai-demo")) $("#ai-demo").onclick = () => post("/api/settings/ai/mode", {mode: "demo"}, "Switched to demo mode");
+    if ($("#ai-remove")) $("#ai-remove").onclick = () => {
+      if (confirm("Remove the saved Claude key from this computer? The app will switch to demo mode."))
+        post("/api/settings/ai/remove", {provider: "anthropic"}, "Key removed");
+    };
+    const oa = async save => {
+      const k = $("#oa-key").value.trim(), base = $("#oa-base").value.trim();
+      if (!k) return toast("Paste the API key first", true);
+      if (save && !needPerson()) return;
+      busy($("#oa-result"), save ? "Testing and saving…" : "Testing…");
+      try {
+        const r = await api(save ? "/api/settings/ai/save" : "/api/settings/ai/test",
+                            {provider: "openai_compatible", api_key: k, base_url: base || null, person: STATE.person});
+        show($("#oa-result"), r); if (save) { $("#oa-key").value = ""; toast("Saved"); }
+      } catch (e) { show($("#oa-result"), {ok: false, detail: e.message}); }
+    };
+    $("#oa-test").onclick = () => oa(false);
+    $("#oa-save").onclick = () => oa(true);
   }
 };
 
 const TITLES = {dashboard: "Dashboard", approvals: "Approvals", runs: "Runs", ask: "Ask an agent", team: "Team",
-                it: "IT & Security", audit: "Audit trail", settings: "Configuration"};
+                it: "IT & Security", audit: "Audit trail", settings: "Settings"};
 
 async function route() {
   const [, page = "", id] = location.hash.replace(/^#/, "").split("/");
@@ -600,8 +696,7 @@ async function init() {
     STATE.person = people.some(p => p.id === saved) ? saved : (people[0] || {}).id || null;
     $("#acting").innerHTML = people.map(p => `<option value="${esc(p.id)}" ${p.id === STATE.person ? "selected" : ""}>${esc(p.name)} — ${p.roles.map(esc).join(", ")}</option>`).join("");
     $("#acting").onchange = e => { STATE.person = e.target.value; store.set("ft.person", STATE.person); };
-    const o = await api("/api/overview");
-    $("#provider").textContent = o.provider;
+    refreshProvider();
   } catch (e) { toast("Can't reach the FinanceTeam server: " + e.message, true); }
   refreshCount();
   setInterval(refreshCount, 20000);

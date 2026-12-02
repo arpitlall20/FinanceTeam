@@ -57,7 +57,8 @@ flowchart TB
 git clone https://github.com/arpitlall20/FinanceTeam && cd FinanceTeam
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[anthropic,dev]"
-cp .env.example .env            # add ANTHROPIC_API_KEY
+# Add your Claude API key in the web app: Settings → AI model connection → Test → Save & use
+# (or copy .env.example to .env and add ANTHROPIC_API_KEY there)
 
 # Try it offline first: no API key, deterministic mock model
 financeteam --provider mock run month_end_close --period 2026-11
@@ -71,7 +72,7 @@ financeteam ask analyst "Why did software costs rise in 2026-11 vs 2026-10?"
 
 ### Web app (control centre)
 
-**On Windows, just double-click `Start FinanceTeam.bat`.** The first time, it sets everything up. After that it updates the project from GitHub and opens the app in your browser. It uses Claude when `ANTHROPIC_API_KEY` is set in `.env`, and the offline demo model otherwise. Close the black window to stop it. For a desktop icon, right-click the file → **Send to → Desktop (create shortcut)**.
+**On Windows, just double-click `Start FinanceTeam.bat`.** The first time, it sets everything up. After that it updates the project from GitHub and opens the app in your browser. It uses Claude once you have added your API key, and the offline demo model until then. To add the key, open **Settings → AI model connection**, paste it, click **Test**, then **Save & use**. The app switches to Claude straight away. Close the black window to stop it. For a desktop icon, right-click the file → **Send to → Desktop (create shortcut)**.
 
 Or from a terminal:
 

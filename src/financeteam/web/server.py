@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from .. import ai_settings
+from ..ai_settings import SettingsError
 from ..governance.approvals import ApprovalError
 from ..it.health import access_review, run_health_checks, usage_report
 from ..orchestrator.workflow import WorkflowError, run_workflow
@@ -109,7 +111,8 @@ class WebApp:
                 health = run_health_checks(rt)
                 return {
                     "organization": rt.settings.org.get("organization", {}),
-                    "provider": self.provider_label,
+                    "provider": self._provider_label(),
+                    "mode": "demo" if rt.settings.provider_override == "mock" else "live",
                     "pending_approvals": len(pending),
                     "pending_amount": round(sum(p.get("amount") or 0 for p in pending), 2),
                     "health": health,
@@ -170,6 +173,8 @@ class WebApp:
             if path == "/api/findings":
                 f = rt.settings.var_dir / "findings.jsonl"
                 return [json.loads(x) for x in f.read_text().splitlines() if x.strip()][::-1] if f.exists() else []
+            if path == "/api/settings/ai":
+                return ai_settings.status(rt)
             if m := re.fullmatch(r"/api/config/([a-z]+)", path):
                 if m.group(1) not in CONFIG_FILES:
                     raise HttpError(404, "unknown config")
@@ -191,6 +196,18 @@ class WebApp:
                 if req["status"] == "approved":
                     req = rt.execute_approved(aid)
                 return req
+            if path == "/api/settings/ai/test":
+                return ai_settings.test_key(rt, body.get("provider", "anthropic"), body.get("api_key", ""),
+                                            body.get("base_url"))
+            if path == "/api/settings/ai/save":
+                return ai_settings.save_key(rt, self._require_person(body.get("person")),
+                                            body.get("provider", "anthropic"), body.get("api_key", ""),
+                                            body.get("base_url"))
+            if path == "/api/settings/ai/remove":
+                return ai_settings.remove_key(rt, self._require_person(body.get("person")),
+                                              body.get("provider", "anthropic"))
+            if path == "/api/settings/ai/mode":
+                return ai_settings.set_mode(rt, self._require_person(body.get("person")), body.get("mode", ""))
             if path == "/api/runs":
                 wf, period = body.get("workflow"), body.get("period", "")
                 person = self._require_person(body.get("person"))
@@ -215,6 +232,15 @@ class WebApp:
                 return self._start_job("ask", f"{agent}: {question[:60]}", ask)
 
         raise HttpError(404, f"No route {method} {path}")
+
+    def _provider_label(self) -> str:
+        o = self.rt.settings.provider_override
+        if o == "mock":
+            return "demo (offline mock)"
+        if o:
+            return o
+        used = sorted({self.rt.settings.agent_config(a).get("provider") for a in self.rt.settings.agent_names()})
+        return ", ".join({"anthropic": "Claude"}.get(u, u) for u in used)
 
     def _jobs_list(self) -> list[dict[str, Any]]:
         with self.jobs_lock:
@@ -271,7 +297,7 @@ def make_handler(app: WebApp, allowed_hosts: set[str], token: str | None):
                 self._send(200, app.handle(method, url.path, parse_qs(url.query), body))
             except HttpError as e:
                 self._send(e.status, {"error": str(e)})
-            except (ApprovalError, WorkflowError, KeyError, ValueError) as e:
+            except (ApprovalError, WorkflowError, SettingsError, KeyError, ValueError) as e:
                 self._send(400, {"error": str(e)})
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
@@ -294,7 +320,8 @@ def serve(host: str = "127.0.0.1", port: int = 8000, provider: str | None = None
     if host not in ("127.0.0.1", "localhost") and not token:
         raise SystemExit("Refusing to listen beyond this computer without FINANCETEAM_WEB_TOKEN set.")
     rt = rt or build_runtime(provider_override=provider)
-    label = rt.settings.provider_override or "per-agent (config/models.yaml)"
+    label = "demo (offline mock)" if rt.settings.provider_override == "mock" else \
+        (rt.settings.provider_override or "as configured (Claude by default)")
     allowed = {f"127.0.0.1:{port}", f"localhost:{port}", f"{host}:{port}".lower()}
     httpd = ThreadingHTTPServer((host, port), make_handler(WebApp(rt, label), allowed, token))
     print(f"FinanceTeam web app → http://{'127.0.0.1' if host in ('0.0.0.0',) else host}:{port}")
