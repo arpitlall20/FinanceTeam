@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinanceTeam · Control Centre</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%232f5bea%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22 font-weight=%22bold%22%3EF%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --ink:#16181d; --muted:#667085; --line:#e4e7ec;
+  --side:#0f1729; --side-ink:#c8d0e0; --side-active:#1d2a45;
+  --accent:#2f5bea; --accent-soft:#eaf0ff;
+  --ok:#12805c; --ok-soft:#e5f6ef; --warn:#b54708; --warn-soft:#fef3e6; --bad:#c0362c; --bad-soft:#fdecea;
+  --radius:10px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;padding:7px 14px;color:var(--ink)}
+button:hover{border-color:#c4c9d4}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#2449c4}
+button.good{background:var(--ok);border-color:var(--ok);color:#fff}
+button.bad{background:#fff;border-color:#f1b8b2;color:var(--bad)}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;color:var(--ink)}
+textarea{width:100%;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+
+/* layout */
+aside{width:232px;background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;flex-shrink:0}
+.brand{padding:20px 20px 16px;border-bottom:1px solid #1e2a44}
+.brand b{color:#fff;font-size:16px;letter-spacing:.2px;display:block}
+.brand span{font-size:12px;color:#8592ad}
+nav{padding:10px;flex:1}
+nav a{display:flex;align-items:center;gap:10px;color:var(--side-ink);padding:9px 12px;border-radius:8px;margin-bottom:2px}
+nav a:hover{background:#17223a;text-decoration:none}
+nav a.active{background:var(--side-active);color:#fff}
+nav .sec{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:#5f6c88;padding:14px 12px 6px}
+nav .count{margin-left:auto;background:#e8505b;color:#fff;border-radius:10px;font-size:11px;padding:0 7px;line-height:18px}
+.side-foot{padding:14px 20px;border-top:1px solid #1e2a44;font-size:12px;color:#8592ad}
+main{flex:1;display:flex;flex-direction:column;min-width:0;height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:14px 28px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1}
+.acting{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.content{padding:24px 28px 80px;overflow:auto;flex:1}
+
+/* components */
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h2 .right{margin-left:auto;font-weight:400;font-size:13px}
+.kpi .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.kpi .value{font-size:28px;font-weight:650;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:12px;color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 9px;border-radius:20px;background:#eef0f4;color:#344054;white-space:nowrap}
+.b-ok{background:var(--ok-soft);color:var(--ok)} .b-warn{background:var(--warn-soft);color:var(--warn)}
+.b-bad{background:var(--bad-soft);color:var(--bad)} .b-info{background:var(--accent-soft);color:var(--accent)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .small{font-size:12px} .mono{font-family:var(--mono);font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.empty{color:var(--muted);text-align:center;padding:28px}
+.list-item{padding:12px 0;border-bottom:1px solid #f0f2f5} .list-item:last-child{border-bottom:none}
+.chip{display:inline-block;font-size:11.5px;font-family:var(--mono);padding:1px 8px;border-radius:6px;margin:2px 4px 2px 0;border:1px solid var(--line);background:#fafbfc}
+.chip.write{border-color:#f5c6a5;background:var(--warn-soft);color:var(--warn)}
+.chip.internal{border-color:#c9d6ff;background:var(--accent-soft);color:var(--accent)}
+.tabs{display:flex;gap:4px;margin-bottom:16px}
+.tabs button{border:none;background:transparent;padding:6px 14px;color:var(--muted)}
+.tabs button.on{background:var(--panel);border:1px solid var(--line);color:var(--ink);font-weight:600}
+
+/* approvals */
+.apr{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:18px;margin-bottom:14px}
+.apr .top{display:flex;gap:12px;align-items:flex-start}
+.apr .amt{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.apr .title{font-weight:600;font-size:15px}
+.apr .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.apr .actions{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap}
+.apr .actions input{flex:1;min-width:200px}
+.progress{display:flex;gap:4px;margin-top:6px}
+.progress i{width:28px;height:6px;border-radius:3px;background:#e4e7ec;display:block}
+.progress i.on{background:var(--ok)}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:10px}
+pre{background:#0f1729;color:#dbe3f4;padding:14px;border-radius:8px;overflow:auto;font:12px/1.5 var(--mono);max-height:520px}
+
+/* runs */
+.step{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid #f0f2f5}
+.step:last-child{border-bottom:none}
+.dot{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0}
+.md{line-height:1.6}
+.md h1,.md h2,.md h3{margin:16px 0 6px;line-height:1.3} .md h1{font-size:20px} .md h2{font-size:16px} .md h3{font-size:14px}
+.md p{margin:6px 0} .md ul{margin:6px 0;padding-left:22px}
+.md code{font-family:var(--mono);font-size:12px;background:#f1f3f6;padding:1px 5px;border-radius:4px}
+.md table{margin:8px 0;border:1px solid var(--line)} .md td,.md th{border:1px solid var(--line);padding:5px 8px;text-transform:none;letter-spacing:0;font-size:13px}
+.out{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:#fcfcfd;margin-top:8px}
+
+/* toasts + jobs */
+#toasts{position:fixed;top:16px;right:16px;display:flex;flex-direction:column;gap:8px;z-index:50}
+.toast{background:#101828;color:#fff;padding:10px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:380px;font-size:13px}
+.toast.err{background:var(--bad)}
+#jobs{position:fixed;bottom:16px;right:16px;width:340px;z-index:40}
+.job{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-top:8px;box-shadow:0 6px 20px rgba(16,24,40,.08);font-size:13px;display:flex;gap:10px;align-items:center}
+.spin{width:14px;height:14px;border:2px solid #c9d6ff;border-top-color:var(--accent);border-radius:50%;animation:s 0.8s linear infinite;flex-shrink:0}
+@keyframes s{to{transform:rotate(360deg)}}
+.banner{padding:12px 16px;border-radius:8px;margin-bottom:16px;font-size:13px}
+.banner.warn{background:var(--warn-soft);color:var(--warn);border:1px solid #f9d9b6}
+.banner.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe6d4}
+.banner.bad{background:var(--bad-soft);color:var(--bad);border:1px solid #f4c5c0}
+.person{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.avatar.ph{background:#d0d5dd}
+.agent-card{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff}
+.agent-card .name{font-weight:600}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><b>FinanceTeam</b><span id="org-name">Control Centre</span></div>
+  <nav>
+    <a href="#/" data-nav="dashboard">◧ Dashboard</a>
+    <a href="#/approvals" data-nav="approvals">✓ Approvals <span class="count" id="nav-count" hidden></span></a>
+    <a href="#/runs" data-nav="runs">▶ Runs</a>
+    <a href="#/ask" data-nav="ask">✦ Ask an agent</a>
+    <div class="sec">Organisation</div>
+    <a href="#/team" data-nav="team">◉ Team</a>
+    <a href="#/it" data-nav="it">⚙ IT &amp; Security</a>
+    <a href="#/audit" data-nav="audit">≡ Audit trail</a>
+    <a href="#/settings" data-nav="settings">⌘ Configuration</a>
+  </nav>
+  <div class="side-foot">Model: <span id="provider">…</span></div>
+</aside>
+
+<main>
+  <header>
+    <h1 id="page-title">Dashboard</h1>
+    <div class="acting">Acting as
+      <select id="acting"></select>
+    </div>
+  </header>
+  <div class="content" id="view"></div>
+</main>
+
+<div id="toasts"></div>
+<div id="jobs"></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- utilities
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = n => n == null ? "—" : Number(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const when = iso => iso ? new Date(iso).toLocaleString(undefined, {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : "—";
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+let STATE = {org: null, person: null, currency: "AUD"};
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "X-FinanceTeam": "1"},
+    body: JSON.stringify(body)
+  };
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({error: "Bad response"}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+function toast(msg, err) {
+  const t = document.createElement("div");
+  t.className = "toast" + (err ? " err" : "");
+  t.textContent = msg;
+  $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), err ? 7000 : 4000);
+}
+const statusBadge = s => {
+  const map = {ok:"b-ok", done:"b-ok", completed:"b-ok", executed:"b-ok", approved:"b-ok", PASS:"b-ok",
+               warn:"b-warn", pending:"b-warn", awaiting_approval:"b-warn", running:"b-info", executing:"b-info",
+               fail:"b-bad", failed:"b-bad", rejected:"b-bad", halted:"b-bad", FAIL:"b-bad", UNKNOWN:"b-warn"};
+  return `<span class="badge ${map[s] || ""}">${esc(String(s).replace(/_/g, " "))}</span>`;
+};
+
+// Minimal, safe Markdown (input is escaped first)
+function md(src) {
+  const lines = esc(src || "").split("\n");
+  let html = "", inList = false, table = [];
+  const inline = s => s.replace(/`([^`]+)`/g, "<code>$1</code>")
+                       .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+                       .replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>");
+  const flushTable = () => {
+    if (!table.length) return;
+    const rows = table.filter(r => !/^\|?\s*:?-{2,}/.test(r));
+    html += "<table>" + rows.map((r, i) => "<tr>" + r.replace(/^\||\|$/g, "").split("|")
+      .map(c => `<${i ? "td" : "th"}>${inline(c.trim())}</${i ? "td" : "th"}>`).join("") + "</tr>").join("") + "</table>";
+    table = [];
+  };
+  for (const raw of lines) {
+    const l = raw.trimEnd();
+    if (/^\s*\|.*\|\s*$/.test(l)) { if (inList) { html += "</ul>"; inList = false; } table.push(l.trim()); continue; }
+    flushTable();
+    let m;
+    if ((m = l.match(/^(#{1,3})\s+(.*)/))) { if (inList) { html += "</ul>"; inList = false; } html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; }
+    else if ((m = l.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/))) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${inline(m[1])}</li>`; }
+    else if (!l.trim()) { if (inList) { html += "</ul>"; inList = false; } }
+    else { if (inList) { html += "</ul>"; inList = false; } html += `<p>${inline(l)}</p>`; }
+  }
+  flushTable();
+  if (inList) html += "</ul>";
+  return `<div class="md">${html}</div>`;
+}
+
+// ---------------------------------------------------------------- jobs (background work)
+const JOBS = {};
+function trackJob(job, onDone) {
+  JOBS[job.id] = {job, onDone};
+  renderJobs();
+  const poll = async () => {
+    try {
+      const j = await api(`/api/jobs/${job.id}`);
+      JOBS[job.id].job = j;
+      renderJobs();
+      if (j.status === "running") return setTimeout(poll, 1500);
+      if (j.status === "failed") toast(`${j.label} failed: ${j.error}`, true);
+      else toast(`${j.label} finished`);
+      onDone && onDone(j);
+      refreshCount();
+      setTimeout(() => { delete JOBS[job.id]; renderJobs(); }, 6000);
+    } catch (e) { setTimeout(poll, 3000); }
+  };
+  setTimeout(poll, 1000);
+}
+function renderJobs() {
+  $("#jobs").innerHTML = Object.values(JOBS).map(({job}) => `
+    <div class="job">${job.status === "running" ? '<div class="spin"></div>' : statusBadge(job.status)}
+      <div><b>${esc(job.kind === "run" ? "Workflow" : "Agent")}</b> · ${esc(job.label)}
+      <div class="small muted">${job.status === "running" ? "Working… agents are using their tools" : when(job.finished_at)}</div></div></div>`).join("");
+}
+
+// ---------------------------------------------------------------- shared bits
+async function refreshCount() {
+  try {
+    const p = await api("/api/approvals?status=pending");
+    const c = $("#nav-count");
+    c.hidden = !p.length; c.textContent = p.length;
+  } catch {}
+}
+function needPerson() {
+  if (!STATE.person) { toast("Choose who you are acting as (top right)", true); return false; }
+  return true;
+}
+
+function journalTable(payload) {
+  if (!payload || !Array.isArray(payload.lines)) return "";
+  const rows = payload.lines.map(l => `<tr><td class="mono">${esc(l.account)}</td><td>${esc(l.account_name || l.description || "")}</td>
+    <td class="num">${l.debit ? money(l.debit) : ""}</td><td class="num">${l.credit ? money(l.credit) : ""}</td></tr>`).join("");
+  return `<table style="margin-top:12px"><tr><th>Account</th><th>Name</th><th class="num">Debit</th><th class="num">Credit</th></tr>${rows}</table>
+    ${payload.evidence ? `<div class="small muted" style="margin-top:8px">Evidence: ${esc(payload.evidence)}</div>` : ""}`;
+}
+
+function approvalCard(a) {
+  const need = a.rule.distinct_approvers || 1;
+  const have = a.approvals.length;
+  const label = {post_journal_entry: "Journal entry", report_signoff: "Report sign-off",
+                 exception_review: "Exception review", access_change: "Access change"}[a.action] || a.action;
+  const pending = a.status === "pending";
+  const who = a.approvals.map(x => `${esc(x.person)} (${esc(x.role)})`).join(", ");
+  let extra = journalTable(a.payload);
+  if (a.action === "exception_review" && a.payload.findings)
+    extra = `<ul class="small">${a.payload.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
+  if (a.action === "report_signoff" && a.run_id)
+    extra = `<div style="margin-top:10px"><a href="#/runs/${esc(a.run_id)}">Open the report →</a></div>`;
+  return `<div class="apr" data-id="${esc(a.id)}">
+    <div class="top">
+      <div style="flex:1">
+        <div class="row"><span class="title">${esc(label)}</span>${statusBadge(a.status)}
+          ${a.rule.reason ? `<span class="badge b-warn">${esc(a.rule.reason)}</span>` : ""}</div>
+        <div style="margin-top:4px">${esc(a.summary)}</div>
+        <div class="meta">Requested by <b>${esc(a.requested_by)}</b> · ${when(a.created_at)} · ${esc(a.id)}
+          ${a.run_id ? ` · run <a href="#/runs/${esc(a.run_id)}">${esc(a.run_id)}</a>` : ""}</div>
+        <div class="meta">Needs ${need} approver${need > 1 ? "s" : ""} from ${a.rule.any_of_roles.map(esc).join(" / ")}
+          ${who ? ` · approved by ${who}` : ""}</div>
+        <div class="progress">${Array.from({length: need}, (_, i) => `<i class="${i < have ? "on" : ""}"></i>`).join("")}</div>
+      </div>
+      ${a.amount != null ? `<div class="amt">${STATE.currency} ${money(a.amount)}</div>` : ""}
+    </div>
+    ${extra}
+    ${a.rejection ? `<div class="banner bad" style="margin:12px 0 0">Rejected by ${esc(a.rejection.person)}: ${esc(a.rejection.reason)}</div>` : ""}
+    ${a.result && a.status !== "pending" ? `<details><summary>Result</summary><pre>${esc(JSON.stringify(a.result, null, 2))}</pre></details>` : ""}
+    ${pending ? `<div class="actions">
+        <input placeholder="Note (optional) or reason for rejecting" class="note">
+        <button class="good" data-act="approve">Approve</button>
+        <button class="bad" data-act="reject">Reject</button></div>` : ""}
+  </div>`;
+}
+function bindApprovalActions(root, after) {
+  root.querySelectorAll(".apr [data-act]").forEach(btn => btn.onclick = async () => {
+    if (!needPerson()) return;
+    const card = btn.closest(".apr"), id = card.dataset.id, note = card.querySelector(".note").value.trim();
+    const act = btn.dataset.act;
+    if (act === "reject" && !note) return toast("Type a reason before rejecting", true);
+    card.querySelectorAll("button").forEach(b => b.disabled = true);
+    try {
+      const r = await api(`/api/approvals/${id}/${act}`, act === "approve" ? {person: STATE.person, note} : {person: STATE.person, reason: note});
+      toast(act === "reject" ? "Rejected" : r.status === "executed" ? "Approved and executed" :
+            `Approval recorded (${r.approvals.length}/${r.rule.distinct_approvers}) — waiting for another approver`);
+      refreshCount(); after();
+    } catch (e) { toast(e.message, true); card.querySelectorAll("button").forEach(b => b.disabled = false); }
+  });
+}
+
+function runForm(workflows, compact) {
+  const d = new Date(); d.setMonth(d.getMonth() - 1);
+  const def = d.toISOString().slice(0, 7);
+  return `<div class="row">
+    <select id="rf-wf">${workflows.map(w => `<option value="${esc(w.name)}" ${w.name === "month_end_close" ? "selected" : ""}>${esc(w.name.replace(/_/g, " "))}</option>`).join("")}</select>
+    <input type="month" id="rf-period" value="${def}">
+    <button class="primary" id="rf-go">Run</button>
+    ${compact ? "" : '<span class="small muted">Runs in the background — you can keep working.</span>'}
+  </div>`;
+}
+function bindRunForm(after) {
+  $("#rf-go").onclick = async () => {
+    if (!needPerson()) return;
+    const btn = $("#rf-go"); btn.disabled = true;
+    try {
+      const job = await api("/api/runs", {workflow: $("#rf-wf").value, period: $("#rf-period").value, person: STATE.person});
+      toast(`Started ${job.label}`);
+      trackJob(job, j => { if (j.status === "done") { location.hash = `#/runs/${j.result}`; } else after && after(); });
+    } catch (e) { toast(e.message, true); }
+    btn.disabled = false;
+  };
+}
+
+// ---------------------------------------------------------------- pages
+const PAGES = {
+  async dashboard(v) {
+    const [o, wfs, pend] = await Promise.all([api("/api/overview"), api("/api/workflows"), api("/api/approvals?status=pending")]);
+    const hs = o.health_summary, last = o.recent_runs[0];
+    const issues = o.health.filter(c => c.status !== "ok");
+    v.innerHTML = `
+      <div class="grid g4">
+        <div class="card kpi"><div class="label">Awaiting approval</div><div class="value">${o.pending_approvals}</div>
+          <div class="sub">${STATE.currency} ${money(o.pending_amount)} in journals · <a href="#/approvals">review</a></div></div>
+        <div class="card kpi"><div class="label">Platform health</div><div class="value">${hs.fail ? "⚠ " + hs.fail : hs.ok + "/" + o.health.length}</div>
+          <div class="sub">${hs.fail ? hs.fail + " failing · " : ""}${hs.warn} warning(s) · <a href="#/it">details</a></div></div>
+        <div class="card kpi"><div class="label">Last run</div><div class="value" style="font-size:18px;margin-top:10px">${last ? statusBadge(last.status) : "—"}</div>
+          <div class="sub">${last ? `${esc(last.workflow)} ${esc(last.period)} · <a href="#/runs/${esc(last.run_id)}">open</a>` : "No runs yet"}</div></div>
+        <div class="card kpi"><div class="label">Agents</div><div class="value">${o.agents}</div>
+          <div class="sub">Model: ${esc(o.provider)}</div></div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card"><h2>Needs your attention <span class="right"><a href="#/approvals">All approvals →</a></span></h2>
+          ${pend.length ? pend.slice(0, 5).map(a => `<div class="list-item row">
+              <div style="flex:1"><b>${esc(a.summary)}</b><div class="small muted">${esc(a.requested_by)} · needs ${a.rule.distinct_approvers} from ${a.rule.any_of_roles.map(esc).join("/")}</div></div>
+              ${a.amount != null ? `<b>${money(a.amount)}</b>` : ""}</div>`).join("")
+            : '<div class="empty">Nothing waiting for you 🎉</div>'}
+          ${issues.filter(i => i.status === "fail").map(i => `<div class="list-item"><span class="badge b-bad">IT</span> <b>${esc(i.check)}</b> <span class="small muted">${esc(i.detail)}</span></div>`).join("")}
+        </div>
+        <div class="card"><h2>Start a workflow</h2>${runForm(wfs)}
+          <h2 style="margin-top:22px">Recent runs <span class="right"><a href="#/runs">All runs →</a></span></h2>
+          ${o.recent_runs.length ? `<table>${o.recent_runs.map(r => `<tr><td><a href="#/runs/${esc(r.run_id)}">${esc(r.workflow)}</a></td>
+            <td>${esc(r.period)}</td><td>${statusBadge(r.status)}</td><td class="small muted">${when(r.started_at)}</td></tr>`).join("")}</table>`
+            : '<div class="empty">No runs yet — start one above.</div>'}
+        </div>
+      </div>`;
+    bindRunForm(() => route());
+  },
+
+  async approvals(v) {
+    const tab = store.get("ft.aprTab", "pending");
+    const items = await api(`/api/approvals?status=${tab}`);
+    v.innerHTML = `<div class="tabs">${["pending", "all"].map(t => `<button class="${t === tab ? "on" : ""}" data-t="${t}">${t === "pending" ? "Waiting" : "History"}</button>`).join("")}</div>
+      ${tab === "pending" && items.some(a => (a.rule.distinct_approvers || 1) > 1)
+        ? '<div class="banner warn">Some items need two different people (dual control). Add a second approver in config/org.yaml if one isn\'t set up yet.</div>' : ""}
+      ${items.length ? items.map(approvalCard).join("") : `<div class="card empty">${tab === "pending" ? "Nothing waiting for approval." : "No approvals yet."}</div>`}`;
+    v.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { store.set("ft.aprTab", b.dataset.t); route(); });
+    bindApprovalActions(v, () => route());
+  },
+
+  async runs(v, id) {
+    if (id) return PAGES.runDetail(v, id);
+    const [runs, wfs] = await Promise.all([api("/api/runs"), api("/api/workflows")]);
+    v.innerHTML = `<div class="card"><h2>New run</h2>${runForm(wfs)}</div>
+      <div class="card" style="margin-top:16px"><h2>Workflows</h2>
+        ${wfs.map(w => `<div class="list-item"><b>${esc(w.name)}</b> <span class="badge">${esc(w.owner)}</span>
+          <div class="small muted">${esc(w.description)}</div>
+          <div class="small" style="margin-top:4px">${w.steps.map(s => `${esc(s.id)} <span class="muted">(${esc(s.agent)}${s.checker ? " → checked by " + esc(s.checker) : ""}${s.signoff ? " → sign-off" : ""})</span>`).join(" → ")}</div></div>`).join("")}
+      </div>
+      <div class="card" style="margin-top:16px"><h2>History</h2>
+        ${runs.length ? `<table><tr><th>Workflow</th><th>Period</th><th>Status</th><th>Started by</th><th>Started</th><th class="num">Steps</th><th class="num">Approvals</th></tr>
+          ${runs.map(r => `<tr><td><a href="#/runs/${esc(r.run_id)}">${esc(r.workflow)}</a></td><td>${esc(r.period)}</td><td>${statusBadge(r.status)}</td>
+          <td>${esc(r.initiated_by)}</td><td class="small">${when(r.started_at)}</td><td class="num">${r.steps}</td><td class="num">${r.approvals}</td></tr>`).join("")}</table>`
+          : '<div class="empty">No runs yet.</div>'}</div>`;
+    bindRunForm(() => route());
+  },
+
+  async runDetail(v, id) {
+    const {state: s, summary} = await api(`/api/runs/${encodeURIComponent(id)}`);
+    const aprs = await Promise.all(s.approvals.map(a => api(`/api/approvals/${a}`).catch(() => null)));
+    $("#page-title").textContent = `${s.workflow.replace(/_/g, " ")} · ${s.period}`;
+    v.innerHTML = `<div class="row" style="margin-bottom:16px"><a href="#/runs">← All runs</a><span class="spacer"></span>
+        ${statusBadge(s.status)}<span class="small muted">${esc(s.run_id)} · started by ${esc(s.initiated_by)} · ${when(s.started_at)}</span></div>
+      ${aprs.filter(a => a && a.status === "pending").length ? `<div class="card"><h2>Waiting for approval in this run</h2>
+          ${aprs.filter(a => a && a.status === "pending").map(approvalCard).join("")}</div>` : ""}
+      <div class="card" style="margin-top:16px"><h2>Steps</h2>
+        ${s.steps.map((st, i) => `<div class="step"><div class="dot">${i + 1}</div><div style="flex:1;min-width:0">
+          <div class="row"><b>${esc(st.id.replace(/_/g, " "))}</b><span class="badge">${esc(st.agent)}</span>
+            ${st.review ? `<span class="small muted">reviewed by ${esc(st.review.checker)}</span> ${statusBadge(st.review.verdict)}` : ""}
+            ${st.stopped_early ? '<span class="badge b-warn">stopped early</span>' : ""}
+            <span class="spacer"></span><span class="small muted">${st.tool_calls.length} tool call(s) · ${(st.usage.input_tokens + st.usage.output_tokens).toLocaleString()} tokens</span></div>
+          <div class="out">${md(st.output)}</div>
+          ${st.review ? `<details><summary>Reviewer's notes (${esc(st.review.checker)})</summary><div class="out">${md(st.review.output)}</div></details>` : ""}
+          ${st.tool_calls.length ? `<details><summary>Tools used</summary>${st.tool_calls.map(t => `<span class="chip ${t.is_error ? "write" : ""}">${esc(t.tool)}</span>`).join("")}</details>` : ""}
+        </div></div>`).join("")}
+      </div>
+      ${summary ? `<details style="margin-top:12px"><summary>Full run summary (Markdown)</summary><pre>${esc(summary)}</pre></details>` : ""}`;
+    bindApprovalActions(v, () => route());
+  },
+
+  async ask(v) {
+    const agents = await api("/api/agents");
+    v.innerHTML = `<div class="card"><h2>Ask an agent</h2>
+        <div class="row" style="margin-bottom:10px"><select id="ask-agent">${agents.map(a => `<option value="${esc(a.agent)}">${esc(a.title)} — ${esc(a.department)}</option>`).join("")}</select>
+          <span class="small muted" id="ask-purpose"></span></div>
+        <textarea id="ask-q" rows="3" placeholder="e.g. Why did software costs rise in 2026-11 vs 2026-10?"></textarea>
+        <div class="row" style="margin-top:10px"><button class="primary" id="ask-go">Ask</button>
+          <span class="small muted">Agents can only use their own tools. Anything that changes data comes back here for approval.</span></div>
+      </div><div id="answers"></div>`;
+    const purpose = () => { const a = agents.find(x => x.agent === $("#ask-agent").value); $("#ask-purpose").textContent = a ? a.purpose : ""; };
+    $("#ask-agent").onchange = purpose; purpose();
+    $("#ask-go").onclick = async () => {
+      const q = $("#ask-q").value.trim(); if (!q) return;
+      $("#ask-go").disabled = true;
+      try {
+        const job = await api("/api/ask", {agent: $("#ask-agent").value, question: q});
+        trackJob(job, j => {
+          $("#ask-go").disabled = false;
+          if (j.status !== "done") return;
+          const r = j.result, box = document.createElement("div");
+          box.className = "card"; box.style.marginTop = "16px";
+          box.innerHTML = `<h2>${esc(r.agent)}<span class="right small muted">${when(j.finished_at)}</span></h2>
+            <div class="small muted" style="margin-bottom:8px">Q: ${esc(r.question)}</div>${md(r.answer)}
+            ${r.tool_calls.length ? `<div style="margin-top:8px">${r.tool_calls.map(t => `<span class="chip">${esc(t.tool)}</span>`).join("")}</div>` : ""}
+            ${r.approvals_requested.length ? `<div class="banner warn" style="margin-top:10px">Created ${r.approvals_requested.length} approval request(s) — <a href="#/approvals">review</a></div>` : ""}`;
+          const host = $("#answers"); host && host.prepend(box);
+        });
+      } catch (e) { toast(e.message, true); $("#ask-go").disabled = false; }
+    };
+  },
+
+  async team(v) {
+    const [org, agents] = await Promise.all([api("/api/org"), api("/api/agents")]);
+    const initials = n => n.split(/\s+/).map(x => x[0]).join("").slice(0, 2).toUpperCase();
+    const dept = d => agents.filter(a => a.department === d).map(a => `<div class="agent-card">
+        <div class="row"><span class="name">${esc(a.title)}</span>${a.independent ? '<span class="badge b-info">independent</span>' : ""}<span class="spacer"></span><span class="small muted mono">${esc(a.agent)}</span></div>
+        <div class="small muted" style="margin:4px 0 8px">${esc(a.purpose)}</div>
+        <div>${a.tools.map(t => `<span class="chip ${t.access}">${esc(t.name)}</span>`).join("")}</div>
+        <div class="small muted" style="margin-top:6px">${esc(a.provider)} · ${esc(a.model)}</div></div>`).join("");
+    v.innerHTML = `<div class="card"><h2>Leadership</h2><div class="grid g2">
+        ${org.people.map(p => `<div class="person"><div class="avatar ${p.placeholder ? "ph" : ""}">${esc(initials(p.name))}</div>
+          <div><b>${esc(p.name)}</b> ${p.placeholder ? '<span class="badge b-warn">to fill</span>' : ""}
+          <div class="small muted">${p.roles.map(r => esc(org.roles[r]?.title || r)).join(" · ")}</div></div></div>`).join("")}</div></div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card"><h2>Finance agents <span class="right">led by the CFO</span></h2><div class="grid">${dept("finance")}</div></div>
+        <div class="card"><h2>IT agents <span class="right">led by the CTO</span></h2><div class="grid">${dept("it")}</div>
+          <div class="small muted" style="margin-top:14px">Tool colours: <span class="chip">read</span><span class="chip internal">internal</span><span class="chip write">write → approval</span></div></div>
+      </div>`;
+  },
+
+  async it(v) {
+    const [health, review, usage] = await Promise.all([api("/api/it/health"), api("/api/it/access-review"), api("/api/it/usage")]);
+    const icon = s => ({ok: "✅", warn: "⚠️", fail: "❌"}[s]);
+    v.innerHTML = `<div class="card"><h2>Health checks <span class="right"><button id="it-refresh">Re-run</button></span></h2>
+        <table>${health.map(c => `<tr><td style="width:30px">${icon(c.status)}</td><td><b>${esc(c.check)}</b></td><td class="muted">${esc(c.detail)}</td></tr>`).join("")}</table></div>
+      <div class="card" style="margin-top:16px"><h2>Segregation of duties &amp; access issues</h2>
+        ${review.issues.length ? review.issues.map(i => `<div class="list-item">${i.startsWith("[ERROR]") ? '<span class="badge b-bad">error</span>' : '<span class="badge b-warn">warning</span>'}
+          ${esc(i.replace(/^\[(ERROR|WARNING)\]\s*/, ""))}</div>`).join("") : '<div class="empty">No issues.</div>'}</div>
+      <div class="card" style="margin-top:16px"><h2>Access matrix</h2>
+        <table><tr><th>Agent</th><th>Dept</th><th>Reports to</th><th>Tools</th></tr>
+        ${review.agents.map(a => `<tr><td><b>${esc(a.agent)}</b>${a.independent ? ' <span class="badge b-info">independent</span>' : ""}</td>
+          <td>${esc(a.department)}</td><td>${esc(a.reports_to)}</td><td>${a.tools.map(t => `<span class="chip ${t.access}">${esc(t.name)}</span>`).join("")}</td></tr>`).join("")}</table></div>
+      <div class="card" style="margin-top:16px"><h2>Model usage</h2>
+        ${usage.rows.length ? `<table><tr><th>Agent</th><th>Model</th><th class="num">Calls</th><th class="num">Input tokens</th><th class="num">Output tokens</th>${usage.pricing_configured ? '<th class="num">Est. cost (USD)</th>' : ""}</tr>
+          ${usage.rows.map(r => `<tr><td>${esc(r.agent)}</td><td class="mono">${esc(r.model)}</td><td class="num">${r.calls}</td><td class="num">${r.input_tokens.toLocaleString()}</td><td class="num">${r.output_tokens.toLocaleString()}</td>${usage.pricing_configured ? `<td class="num">${r.est_cost_usd ?? "—"}</td>` : ""}</tr>`).join("")}</table>
+          ${usage.pricing_configured ? "" : '<div class="small muted" style="margin-top:8px">Add prices under <span class="mono">pricing</span> in config/models.yaml to see costs.</div>'}`
+          : '<div class="empty">No model calls yet.</div>'}</div>`;
+    $("#it-refresh").onclick = () => route();
+  },
+
+  async audit(v) {
+    const [ver, recs, findings] = await Promise.all([api("/api/audit/verify"), api("/api/audit?n=300"), api("/api/findings")]);
+    v.innerHTML = `<div class="banner ${ver.intact ? "ok" : "bad"}">${ver.intact ? "✅ Audit log intact" : "❌ Audit log integrity FAILED — see docs/IT_OPERATIONS.md RB-3"} · ${esc(ver.detail)}</div>
+      ${findings.length ? `<div class="card"><h2>Findings (${findings.length})</h2><table><tr><th>Severity</th><th>Agent</th><th>Finding</th><th>Evidence</th></tr>
+        ${findings.map(f => `<tr><td>${statusBadge(f.severity)}</td><td>${esc(f.agent)}</td><td>${esc(f.finding)}</td><td class="small muted">${esc(f.evidence)}</td></tr>`).join("")}</table></div>` : ""}
+      <div class="card" style="margin-top:16px"><h2>Events <span class="right"><input id="au-f" placeholder="Filter…"></span></h2>
+        <table id="au-t"><tr><th>Time</th><th>Event</th><th>Actor</th><th>Details</th></tr>
+        ${recs.map(r => `<tr><td class="small" style="white-space:nowrap">${when(r.ts)}</td><td><span class="badge">${esc(r.event)}</span></td><td>${esc(r.actor)}</td>
+          <td class="mono" style="word-break:break-all">${esc(JSON.stringify(r.data).slice(0, 220))}</td></tr>`).join("")}</table></div>`;
+    $("#au-f").oninput = e => { const q = e.target.value.toLowerCase();
+      $("#au-t").querySelectorAll("tr:not(:first-child)").forEach(tr => tr.hidden = !tr.textContent.toLowerCase().includes(q)); };
+  },
+
+  async settings(v) {
+    const names = ["org", "agents", "policies", "models", "integrations"];
+    const cur = store.get("ft.cfg", "org");
+    const cfg = await api(`/api/config/${cur}`);
+    v.innerHTML = `<div class="banner warn">Read-only view. Edit these files in VS Code (folder <span class="mono">config/</span>), then restart the web app. Changes should go through a pull request so there's a record.</div>
+      <div class="tabs">${names.map(n => `<button class="${n === cur ? "on" : ""}" data-n="${n}">${n}.yaml</button>`).join("")}</div>
+      <pre style="max-height:none">${esc(cfg.text)}</pre>`;
+    v.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { store.set("ft.cfg", b.dataset.n); route(); });
+  }
+};
+
+const TITLES = {dashboard: "Dashboard", approvals: "Approvals", runs: "Runs", ask: "Ask an agent", team: "Team",
+                it: "IT & Security", audit: "Audit trail", settings: "Configuration"};
+
+async function route() {
+  const [, page = "", id] = location.hash.replace(/^#/, "").split("/");
+  const key = page || "dashboard";
+  const fn = PAGES[key] || PAGES.dashboard;
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.nav === key));
+  $("#page-title").textContent = TITLES[key] || "Dashboard";
+  const v = $("#view");
+  if (!v.dataset.page || v.dataset.page !== location.hash) v.innerHTML = '<div class="empty"><div class="spin" style="margin:auto"></div></div>';
+  v.dataset.page = location.hash;
+  try { await fn(v, id && decodeURIComponent(id)); }
+  catch (e) { v.innerHTML = `<div class="banner bad">Couldn't load this page: ${esc(e.message)}</div>`; }
+}
+
+async function init() {
+  try {
+    const org = await api("/api/org");
+    STATE.org = org;
+    STATE.currency = org.organization.base_currency || "AUD";
+    $("#org-name").textContent = "Control Centre";
+    $(".brand b").textContent = org.organization.name;
+    const people = org.people.filter(p => !p.placeholder);
+    const saved = store.get("ft.person", "");
+    STATE.person = people.some(p => p.id === saved) ? saved : (people[0] || {}).id || null;
+    $("#acting").innerHTML = people.map(p => `<option value="${esc(p.id)}" ${p.id === STATE.person ? "selected" : ""}>${esc(p.name)} — ${p.roles.map(esc).join(", ")}</option>`).join("");
+    $("#acting").onchange = e => { STATE.person = e.target.value; store.set("ft.person", STATE.person); };
+    const o = await api("/api/overview");
+    $("#provider").textContent = o.provider;
+  } catch (e) { toast("Can't reach the FinanceTeam server: " + e.message, true); }
+  refreshCount();
+  setInterval(refreshCount, 20000);
+  window.addEventListener("hashchange", route);
+  route();
+}
+init();
+</script>
+</body>
+</html>

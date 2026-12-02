@@ -69,6 +69,15 @@ financeteam run month_end_close --period 2026-11
 financeteam ask analyst "Why did software costs rise in 2026-11 vs 2026-10?"
 ```
 
+### Web app (control centre)
+
+```bash
+financeteam web                     # opens http://127.0.0.1:8000 in your browser
+financeteam --provider mock web     # same, offline with the mock model
+```
+
+From the browser you can start workflows, approve or reject journal entries and sign-offs, read each run's step-by-step output and the auditor's verdicts, ask any agent a question, see the org chart and every agent's permissions, check IT health, access issues and model usage, and browse the audit trail. It runs only on your own computer and needs no extra installs. Press **Ctrl+C** in the terminal to stop it.
+
 Other commands:
 
 | Command | What it does |
@@ -132,6 +141,7 @@ src/financeteam/
   integrations/    CSV, Dynamics 365 Business Central, MCP bridge
   llm/             Claude, OpenAI-compatible, mock providers
   it/              health checks, access review, usage
+  web/             local web app (control centre)
 data/sample/       demo ledger + bank statement
 docs/              architecture, governance, IT operations, integrations, security, roadmap
 ```

@@ -7,6 +7,7 @@
 - [x] Claude, OpenAI-compatible and mock providers
 - [x] CSV ledger, Business Central connector, MCP bridge
 - [x] IT health, access review and usage reporting
+- [x] Local web app: dashboard, approvals, runs, ask an agent, team, IT, audit, configuration
 
 ## Phase 2: Pilot on real data
 - [ ] Connect the real ledger (Business Central or other) in read-only mode
@@ -16,7 +17,7 @@
 - [ ] Scheduled runs (month-end close and IT daily check)
 
 ## Phase 3: Production
-- [ ] Web or Teams approval UI with SSO and MFA (replaces the `--as` flag)
+- [ ] SSO and MFA in front of the web app (replaces "acting as"), then host it for the team
 - [ ] Secret manager integration
 - [ ] Alerting on `it health`
 - [ ] Evaluation suite: known-answer test cases per agent, run in CI

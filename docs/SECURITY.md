@@ -21,11 +21,18 @@
 
 ## Identity (to do before production)
 
-The CLI's `--as <person>` flag is a **local placeholder**, not authentication. Before real use:
+The CLI's `--as <person>` flag and the web app's "Acting as" selector are **local placeholders**, not authentication. Before real use:
 
 - Put approvals behind SSO (Microsoft Entra ID fits well if you use Dynamics), or approval buttons in Teams or Slack tied to the user's identity.
 - Record the authenticated identity in the audit log.
 - Enforce MFA for every approver.
+
+## Web app
+
+- It listens only on `127.0.0.1` (your own computer). Listening on a network address needs `FINANCETEAM_WEB_TOKEN`, and even then don't expose it until SSO is in place.
+- Requests with a foreign `Host` header are refused, which blocks DNS-rebinding attacks.
+- Every change request must be JSON with an `X-FinanceTeam` header, so other websites can't submit forms to it.
+- An approved action can execute only once (it is claimed atomically before running).
 
 ## Reporting a vulnerability
 

@@ -6,7 +6,9 @@ after the people required by config/policies.yaml approve it. Agents can never a
 
 from __future__ import annotations
 
+import functools
 import json
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,6 +19,17 @@ from .audit import AuditLog
 
 class ApprovalError(Exception):
     pass
+
+
+_LOCK = threading.RLock()   # read-modify-write of approvals.json must be atomic
+
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapper(*a, **kw):
+        with _LOCK:
+            return fn(*a, **kw)
+    return wrapper
 
 
 def _now() -> str:
@@ -59,6 +72,7 @@ class ApprovalStore:
         return chosen
 
     # ---- lifecycle -----------------------------------------------------------
+    @_locked
     def request(self, *, action: str, requested_by: str, payload: dict[str, Any], summary: str,
                 amount: float | None = None, run_id: str | None = None) -> dict[str, Any]:
         rule = self.rule_for(action, amount, payload)
@@ -102,6 +116,7 @@ class ApprovalStore:
             raise ApprovalError(f"'{person_id}' is a placeholder — fill in config/org.yaml first")
         return p
 
+    @_locked
     def approve(self, approval_id: str, person_id: str, note: str = "") -> dict[str, Any]:
         data = self._load()
         req = data.get(approval_id) or {}
@@ -125,6 +140,7 @@ class ApprovalStore:
                           {"id": approval_id, "status": req["status"], "note": note}, req["run_id"])
         return req
 
+    @_locked
     def reject(self, approval_id: str, person_id: str, reason: str) -> dict[str, Any]:
         data = self._load()
         req = data.get(approval_id)
@@ -140,10 +156,36 @@ class ApprovalStore:
         self.audit.record("approval.rejected", person_id, {"id": approval_id, "reason": reason}, req["run_id"])
         return req
 
+    @_locked
+    def claim_for_execution(self, approval_id: str) -> dict[str, Any]:
+        """Atomically move approved -> executing so an action can never run twice."""
+        data = self._load()
+        req = data.get(approval_id)
+        if not req:
+            raise ApprovalError(f"No approval '{approval_id}'")
+        if req["status"] != "approved":
+            raise ApprovalError(f"Approval is '{req['status']}', not approved")
+        req["status"] = "executing"
+        data[approval_id] = req
+        self._save(data)
+        return req
+
+    @_locked
+    def mark_failed(self, approval_id: str, error: str) -> dict[str, Any]:
+        data = self._load()
+        req = data[approval_id]
+        req["status"] = "failed"
+        req["result"] = {"error": error}
+        data[approval_id] = req
+        self._save(data)
+        self.audit.record("approval.failed", "system", {"id": approval_id, "error": error}, req["run_id"])
+        return req
+
+    @_locked
     def mark_executed(self, approval_id: str, result: Any) -> dict[str, Any]:
         data = self._load()
         req = data[approval_id]
-        if req["status"] != "approved":
+        if req["status"] not in ("approved", "executing"):
             raise ApprovalError("Only approved requests can be executed")
         req["status"] = "executed"
         req["result"] = result

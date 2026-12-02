@@ -40,14 +40,16 @@ class Runtime:
 
     def execute_approved(self, approval_id: str) -> dict[str, Any]:
         """Run an approved action. Only humans reach this, via `financeteam approvals approve`."""
-        req = self.approvals.get(approval_id)
-        if req["status"] != "approved":
-            raise ApprovalError(f"Approval {approval_id} is '{req['status']}'")
-        if req["action"] in self.registry:
-            ctx = ToolContext(runtime=self, agent=f"approved:{req['requested_by']}", run_id=req["run_id"])
-            result = self.registry.execute_approved(req["action"], req["payload"], ctx)
-        else:  # sign-offs / exception reviews: the approval itself is the outcome
-            result = {"acknowledged": True, "action": req["action"]}
+        req = self.approvals.claim_for_execution(approval_id)   # raises unless 'approved'
+        try:
+            if req["action"] in self.registry:
+                ctx = ToolContext(runtime=self, agent=f"approved:{req['requested_by']}", run_id=req["run_id"])
+                result = self.registry.execute_approved(req["action"], req["payload"], ctx)
+            else:  # sign-offs / exception reviews: the approval itself is the outcome
+                result = {"acknowledged": True, "action": req["action"]}
+        except Exception as exc:  # noqa: BLE001
+            self.approvals.mark_failed(approval_id, str(exc))
+            raise ApprovalError(f"Execution failed: {exc}") from exc
         return self.approvals.mark_executed(approval_id, result)
 
 
