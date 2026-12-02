@@ -1,0 +1,17 @@
+# Every change needs the owner's review. Arpit is both CTO and CFO.
+# When the team grows, split these lines between the CTO, CFO and IT Lead.
+
+*                         @arpitlall20
+
+# CTO: platform, agents' permissions, integrations, IT
+/src/                     @arpitlall20
+/config/agents.yaml       @arpitlall20
+/config/models.yaml       @arpitlall20
+/config/integrations.yaml @arpitlall20
+/docs/IT_OPERATIONS.md    @arpitlall20
+/docs/SECURITY.md         @arpitlall20
+
+# CFO: finance policy, org chart, workflows
+/config/policies.yaml     @arpitlall20
+/config/org.yaml          @arpitlall20
+/workflows/               @arpitlall20

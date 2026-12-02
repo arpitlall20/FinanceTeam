@@ -1,0 +1,50 @@
+# Finance & control policies. Owned by the CFO. Agents can read this via get_policies.
+
+materiality:
+  absolute: 1000          # movements above this (base currency) need commentary
+  percent: 10             # ...or above this % change
+
+approvals:
+  # Who must approve an action an agent requests. Rules are checked top to bottom;
+  # the first matching rule applies. "distinct_approvers" enforces dual control.
+  rules:
+    - action: post_journal_entry
+      max_amount: 10000
+      any_of_roles: [CFO, FINANCIAL_CONTROLLER]
+      distinct_approvers: 1
+    - action: post_journal_entry
+      any_of_roles: [CFO, FINANCIAL_CONTROLLER, EXTERNAL_APPROVER]
+      distinct_approvers: 2           # above 10k: two different people must sign
+    - action: report_signoff
+      any_of_roles: [CFO]
+      distinct_approvers: 1
+    - action: exception_review
+      any_of_roles: [CFO, FINANCIAL_CONTROLLER]
+      distinct_approvers: 1
+    - action: access_change
+      any_of_roles: [CTO, SECURITY_OFFICER]
+      distinct_approvers: 1
+    - action: "*"                    # anything else: CFO or CTO
+      any_of_roles: [CFO, CTO]
+      distinct_approvers: 1
+
+restricted_accounts:            # entries to these always need 2 approvers
+  - "3000"                      # Equity
+  - "2500"                      # Related-party loans
+
+journal_rules:
+  must_balance: true
+  require_evidence: true        # every proposed entry must cite a reference/document
+
+segregation_of_duties:
+  # Pairs of roles one person should not hold at once. Violations are reported as
+  # warnings by `financeteam it access-review` with the required mitigation.
+  conflicting_roles:
+    - roles: [CFO, CTO]
+      risk: >
+        One person can both change agent permissions/integrations (CTO) and approve
+        financial postings (CFO).
+      mitigation: >
+        High-value entries require a second, independent approver (EXTERNAL_APPROVER or
+        FINANCIAL_CONTROLLER); changes to config/agents.yaml and config/policies.yaml are
+        logged in git and reviewed at month-end by the external approver.

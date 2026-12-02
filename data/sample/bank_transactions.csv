@@ -1,0 +1,14 @@
+date,description,amount,reference
+2026-10-01,RENT-10 Office rent,-4000.00,RENT-10
+2026-10-10,Acme Pty Ltd payment,12000.00,RCT-1001
+2026-10-15,Payroll,-18000.00,PAY-1010
+2026-10-21,Software subscription,-900.00,SW-1010
+2026-10-31,Monthly account fee,-45.00,BF-1031
+2026-11-01,RENT-11 Office rent,-4000.00,RENT-11
+2026-11-12,Acme Pty Ltd payment,15000.00,RCT-1101
+2026-11-15,Payroll,-19500.00,PAY-1110
+2026-11-19,Analytics licence,-2400.00,SW-1110
+2026-11-26,Brightside Media,-2500.00,PMT-1101
+2026-11-29,Transfer to account 88-4410,-1200.00,TRF-8841
+2026-11-30,Monthly account fee,-45.00,BF-1130
+2026-11-30,Interest credit,12.30,INT-1130

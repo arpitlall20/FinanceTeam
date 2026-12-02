@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "financeteam"
+version = "0.1.0"
+description = "An agentic finance team (analyst, bookkeeper, auditor, compliance, reporting) with an IT operations team, human approvals and a full audit trail."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "arpitlall20" }]
+dependencies = [
+    "pyyaml>=6.0",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+# Default model provider (Claude via the Anthropic API)
+anthropic = ["anthropic>=0.40"]
+# Connect agents to any MCP server (Dynamics 365, Xero, Slack, databases, ...)
+mcp = ["mcp>=1.0"]
+dev = ["pytest>=8"]
+all = ["anthropic>=0.40", "mcp>=1.0", "pytest>=8"]
+
+[project.scripts]
+financeteam = "financeteam.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

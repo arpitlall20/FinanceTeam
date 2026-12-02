@@ -1,0 +1,19 @@
+name: it_daily_check
+description: Daily IT operations check — platform health, usage/cost, access and SoD review.
+owner: CTO
+schedule_hint: "Every business day, 08:00 Australia/Brisbane"
+
+steps:
+  - id: platform_health
+    agent: it_ops
+    task: >
+      Run the daily platform health check (reference period {period}). Summarise status,
+      rank any issues P1–P4, and point to the runbook step in docs/IT_OPERATIONS.md.
+    uses: []
+
+  - id: access_and_sod
+    agent: security_officer
+    task: >
+      Review the current access matrix and segregation-of-duties issues. Recommend
+      least-privilege changes and list unfilled approver roles.
+    uses: []

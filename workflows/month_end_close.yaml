@@ -1,0 +1,45 @@
+name: month_end_close
+description: Month-end close — data checks, bank rec, variance analysis, compliance, management pack.
+owner: CFO
+schedule_hint: "Business day 3 of each month"
+
+steps:
+  - id: data_quality
+    agent: data_steward
+    task: >
+      Check the ledger and bank data for period {period} are complete and consistent.
+      Report: entry counts, whether the trial balance balances, missing or duplicate references.
+    uses: []
+
+  - id: bank_reconciliation
+    agent: bookkeeper
+    task: >
+      Reconcile the bank account for {period}. Explain every unmatched item. Propose adjusting
+      journal entries only where the reconciliation tool suggests one with evidence.
+    uses: [data_quality]
+    checker: auditor
+    on_fail: escalate
+
+  - id: variance_commentary
+    agent: analyst
+    task: >
+      Explain the material movements in {period} versus {prior_period}. For each material
+      account give the numbers, a likely driver, and what evidence would confirm it.
+    uses: [data_quality]
+    checker: auditor
+    on_fail: escalate
+
+  - id: compliance_review
+    agent: compliance_officer
+    task: >
+      Review {period} activity and the proposed journal entries against finance policy.
+      Flag anything above approval limits, on restricted accounts, or lacking evidence.
+    uses: [bank_reconciliation, variance_commentary]
+
+  - id: management_report
+    agent: reporter
+    task: >
+      Write the {period} management report for the CFO from the verified work in context.
+      Include: headline, key numbers, variance commentary, bank rec status, open exceptions,
+      items awaiting approval.
+    signoff: report_signoff

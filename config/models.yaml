@@ -1,0 +1,27 @@
+# Model providers. Claude is the default; others plug in without code changes to agents.
+# Each agent picks provider/model in config/agents.yaml (or inherits the defaults).
+# Override everything at runtime with FINANCETEAM_PROVIDER=mock|anthropic|openai_compatible.
+
+providers:
+  anthropic:
+    type: anthropic
+    api_key_env: ANTHROPIC_API_KEY
+    max_tokens: 4096
+
+  openai_compatible:
+    # Works with OpenAI, Azure OpenAI, Ollama, vLLM, LM Studio, OpenRouter, ...
+    type: openai_compatible
+    api_key_env: OPENAI_API_KEY
+    base_url_env: OPENAI_BASE_URL
+    default_base_url: https://api.openai.com/v1
+    max_tokens: 4096
+
+  mock:
+    # Offline, deterministic. Used by tests and `--provider mock` demos. No API key needed.
+    type: mock
+
+# Optional cost tracking for the IT usage report. Fill in from your provider's current
+# price list (USD per million tokens). Left empty on purpose so nothing is guessed.
+pricing: {}
+#  claude-sonnet-5-5: { input: 0.0, output: 0.0 }
+#  claude-opus-5-5:   { input: 0.0, output: 0.0 }

@@ -1,0 +1,141 @@
+# FinanceTeam
+
+An **agentic finance team**: analyst, bookkeeper, auditor, compliance officer, FP&A modeller and reporting agents, plus an **IT operations team**. Every agent is governed by people: a CFO, a CTO and approvers.
+
+> **Leadership:** Arpit ([@arpitlall20](https://github.com/arpitlall20)) is **CFO** (leads the finance agents) and **CTO** (leads the platform and the IT team). See [`config/org.yaml`](config/org.yaml).
+
+Agents prepare, check and explain the work. **People approve.** Nothing that changes a ledger or an ERP runs until the right humans sign off, and everything is written to a tamper-evident audit log.
+
+```mermaid
+flowchart TB
+    subgraph Leadership["People"]
+        CFO["CFO — Arpit"]
+        CTO["CTO — Arpit"]
+        APR["Second approver<br/>(Controller / External)"]
+    end
+
+    subgraph Finance["Finance agents (report to CFO)"]
+        DS[Data Steward] --> BK[Bookkeeper]
+        DS --> AN[Analyst]
+        BK --> CO[Compliance Officer]
+        AN --> CO
+        CO --> RP[Reporter]
+        AU[Auditor — independent]:::ind
+        FP[FP&A Modeller]
+    end
+
+    subgraph IT["IT agents (report to CTO)"]
+        OPS[IT Ops]
+        SEC[Security & Access — independent]:::ind
+    end
+
+    BK -. "checked by" .-> AU
+    AN -. "checked by" .-> AU
+
+    subgraph Platform
+        ORC[Orchestrator<br/>workflows/*.yaml]
+        TOOLS[Tool registry<br/>read / internal / write]
+        GOV[Approvals + SoD + Audit log]
+        LLM[Model providers<br/>Claude · OpenAI-compatible · mock]
+        CONN[Connectors<br/>CSV · Dynamics 365 BC · any MCP server]
+    end
+
+    Finance --> TOOLS
+    IT --> TOOLS
+    TOOLS -- "write actions" --> GOV
+    GOV -- "approve / reject" --> CFO
+    GOV --> APR
+    TOOLS --> CONN
+    CTO --> IT
+    CFO --> Finance
+    classDef ind fill:#fff3cd,stroke:#b58900
+```
+
+## Quick start
+
+```bash
+git clone https://github.com/arpitlall20/FinanceTeam && cd FinanceTeam
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[anthropic,dev]"
+cp .env.example .env            # add ANTHROPIC_API_KEY
+
+# Try it offline first: no API key, deterministic mock model
+financeteam --provider mock run month_end_close --period 2026-11
+financeteam approvals list
+financeteam approvals approve <id> --as arpit
+
+# Then with Claude
+financeteam run month_end_close --period 2026-11
+financeteam ask analyst "Why did software costs rise in 2026-11 vs 2026-10?"
+```
+
+Other commands:
+
+| Command | What it does |
+|---|---|
+| `financeteam org` | Leadership and who leads which agents |
+| `financeteam agents` | Every agent, its owner, model and tools (with access level) |
+| `financeteam run it_daily_check --period 2026-11` | IT team's daily health, access and SoD review |
+| `financeteam it health` | Platform health: providers, connectors, audit integrity, approval queue |
+| `financeteam it access-review` | Who (human or agent) can do what, plus segregation-of-duties issues |
+| `financeteam it usage` | Model calls and tokens per agent (and cost, once pricing is set) |
+| `financeteam audit verify` | Check the audit log has not been altered |
+
+## The team
+
+| Agent | Reports to | Job | Can change external systems? |
+|---|---|---|---|
+| Data Steward | CFO | Data completeness and consistency | No |
+| Bookkeeper | CFO | Bank reconciliation, proposes journals | **Proposes** (human approval) |
+| Financial Analyst | CFO | Variance analysis and commentary | No |
+| FP&A Modeller | CFO | Budgets, forecasts, scenarios | No |
+| Internal Auditor | CFO | Independently re-performs and challenges work | No (independent) |
+| Compliance Officer | CFO | Checks against policy and limits | No |
+| Reporting Analyst | CFO | Management pack | No |
+| IT Operations | CTO | Health, connectors, usage and cost | No |
+| Security & Access | CTO | Access reviews, least privilege | No (independent) |
+
+## Controls built in
+
+- **Maker–checker:** workflow steps name a `checker`. An agent can never review its own work.
+- **Human approval for every write:** write tools are turned into approval requests. Above $10k, or on restricted accounts, **two different people** must approve.
+- **Segregation of duties:** independent agents can never hold write tools. Conflicting human roles (such as CFO and CTO held by one person) are flagged along with their mitigation.
+- **Hash-chained audit log:** every prompt, tool call, output and approval is logged, and any edit is detected.
+- **Numbers come from code:** reconciliations, variances and arithmetic run as tools, not as model guesses.
+- **Changes are reviewed:** `CODEOWNERS` sends changes to agents, policies and integrations to the CTO and CFO.
+
+See [docs/GOVERNANCE.md](docs/GOVERNANCE.md).
+
+## Using Dynamics 365 or another outside tool
+
+There are two routes, and both keep the same controls:
+
+1. **Ledger connector** (`src/financeteam/integrations/`): a small class that maps an ERP to the agents' finance tools. A **Dynamics 365 Business Central** connector is included. Switch to it in `config/integrations.yaml`.
+2. **MCP servers:** any system with a Model Context Protocol server becomes a set of agent tools through config alone. Microsoft ships MCP servers for Business Central, Dynamics 365 Finance & Operations and Dataverse. Tools are read-only unless you list them under `write_tools`, and write tools still need human approval.
+
+Full guide: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+## Swapping models
+
+Claude is the default. Each agent picks a `provider` and `model` in `config/agents.yaml`. Out of the box you also get any **OpenAI-compatible** endpoint (OpenAI, Azure OpenAI, Ollama, vLLM) and an offline **mock**. To add another vendor, implement one class (`LLMProvider.complete`) and register it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Repo map
+
+```
+config/            org chart, agents, policies, models, integrations   ← start here
+workflows/         month_end_close, it_daily_check
+src/financeteam/
+  agents/          agent tool-use loop
+  orchestrator/    deterministic workflow runner (maker–checker, sign-offs)
+  governance/      approvals, segregation of duties, audit log
+  tools/           finance tools, calculator, tool registry
+  integrations/    CSV, Dynamics 365 Business Central, MCP bridge
+  llm/             Claude, OpenAI-compatible, mock providers
+  it/              health checks, access review, usage
+data/sample/       demo ledger + bank statement
+docs/              architecture, governance, IT operations, integrations, security, roadmap
+```
+
+## Status
+
+v0.1: a working foundation for a single company with CSV data. See [docs/ROADMAP.md](docs/ROADMAP.md) for what comes next (web approvals UI, SSO, scheduling, more ERPs).

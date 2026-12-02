@@ -1,0 +1,37 @@
+date,account,account_name,description,debit,credit,reference
+2026-10-01,6200,Rent,October office rent,4000.00,0.00,RENT-10
+2026-10-01,1000,Bank - Operating,October office rent,0.00,4000.00,RENT-10
+2026-10-03,1100,Accounts Receivable,Invoice to Acme Pty Ltd,12000.00,0.00,INV-1001
+2026-10-03,4000,Revenue,Invoice to Acme Pty Ltd,0.00,12000.00,INV-1001
+2026-10-05,1100,Accounts Receivable,Invoice to Birch & Co,8000.00,0.00,INV-1002
+2026-10-05,4000,Revenue,Invoice to Birch & Co,0.00,8000.00,INV-1002
+2026-10-10,1000,Bank - Operating,Receipt from Acme Pty Ltd,12000.00,0.00,RCT-1001
+2026-10-10,1100,Accounts Receivable,Receipt from Acme Pty Ltd,0.00,12000.00,RCT-1001
+2026-10-15,6000,Salaries & Wages,October payroll,18000.00,0.00,PAY-1010
+2026-10-15,1000,Bank - Operating,October payroll,0.00,18000.00,PAY-1010
+2026-10-20,6300,Software Subscriptions,Accounting & cloud software,900.00,0.00,SW-1010
+2026-10-20,1000,Bank - Operating,Accounting & cloud software,0.00,900.00,SW-1010
+2026-10-22,6400,Marketing,Digital campaign - Brightside Media,2500.00,0.00,MKT-1010
+2026-10-22,2000,Accounts Payable,Digital campaign - Brightside Media,0.00,2500.00,MKT-1010
+2026-10-31,6100,Bank Fees,Monthly bank fee,45.00,0.00,BF-1031
+2026-10-31,1000,Bank - Operating,Monthly bank fee,0.00,45.00,BF-1031
+2026-11-01,6200,Rent,November office rent,4000.00,0.00,RENT-11
+2026-11-01,1000,Bank - Operating,November office rent,0.00,4000.00,RENT-11
+2026-11-03,1100,Accounts Receivable,Invoice to Acme Pty Ltd,15000.00,0.00,INV-1101
+2026-11-03,4000,Revenue,Invoice to Acme Pty Ltd,0.00,15000.00,INV-1101
+2026-11-06,1100,Accounts Receivable,Invoice to Cedar Health,9500.00,0.00,INV-1102
+2026-11-06,4000,Revenue,Invoice to Cedar Health,0.00,9500.00,INV-1102
+2026-11-12,1000,Bank - Operating,Receipt from Acme Pty Ltd,15000.00,0.00,RCT-1101
+2026-11-12,1100,Accounts Receivable,Receipt from Acme Pty Ltd,0.00,15000.00,RCT-1101
+2026-11-15,6000,Salaries & Wages,November payroll,19500.00,0.00,PAY-1110
+2026-11-15,1000,Bank - Operating,November payroll,0.00,19500.00,PAY-1110
+2026-11-18,6300,Software Subscriptions,Software - annual analytics licence,2400.00,0.00,SW-1110
+2026-11-18,1000,Bank - Operating,Software - annual analytics licence,0.00,2400.00,SW-1110
+2026-11-20,6400,Marketing,Trade show stand - Expo Partners,6200.00,0.00,MKT-1110
+2026-11-20,2000,Accounts Payable,Trade show stand - Expo Partners,0.00,6200.00,MKT-1110
+2026-11-25,2000,Accounts Payable,Pay Brightside Media,2500.00,0.00,PMT-1101
+2026-11-25,1000,Bank - Operating,Pay Brightside Media,0.00,2500.00,PMT-1101
+2026-11-27,6400,Marketing,Ad spend accrual,300.00,0.00,
+2026-11-27,2000,Accounts Payable,Ad spend accrual,0.00,300.00,
+2026-11-28,1000,Bank - Operating,Part receipt from Cedar Health,4750.00,0.00,RCT-1102
+2026-11-28,1100,Accounts Receivable,Part receipt from Cedar Health,0.00,4750.00,RCT-1102

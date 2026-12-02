@@ -1,0 +1,32 @@
+# Where the agents get their data from, and which outside tools they can use.
+#
+# ledger: the system of record the finance tools read from / post to.
+#   csv          – sample data in data/sample (default, works offline)
+#   business_central – Microsoft Dynamics 365 Business Central (REST API v2.0)
+#
+# mcp_servers: any MCP server becomes a set of agent tools. Tools are READ-ONLY unless
+#   listed under write_tools, and write tools always go through human approval.
+
+ledger:
+  type: csv
+  path: data/sample
+
+  # type: business_central
+  # tenant_id_env: BC_TENANT_ID
+  # client_id_env: BC_CLIENT_ID
+  # client_secret_env: BC_CLIENT_SECRET
+  # environment_env: BC_ENVIRONMENT
+  # company_id_env: BC_COMPANY_ID
+  # bank_account_no: "2910"            # GL account used for bank reconciliation
+
+mcp_servers: []
+  # Example: community Business Central MCP server (pip install mcp-business-central)
+  # - name: bc
+  #   command: python
+  #   args: ["-m", "mcp_business_central"]
+  #   env_passthrough: [BC_TENANT_ID, BC_CLIENT_ID, BC_CLIENT_SECRET, BC_ENVIRONMENT]
+  #   grant_to: [data_steward, analyst, auditor]   # which agents get these tools
+  #   write_tools: []                              # e.g. ["create_journal_line"] -> approval-gated
+  #
+  # Example: Microsoft's Dynamics 365 ERP (Finance & Operations) MCP server, or Slack,
+  # Xero, a SQL database, etc. — any stdio MCP server works the same way.

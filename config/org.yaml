@@ -1,0 +1,75 @@
+# Organisation chart: the humans who lead and govern the agent team.
+# Agents never approve anything — only people listed here can.
+
+organization:
+  name: FinanceTeam
+  base_currency: AUD
+  timezone: Australia/Brisbane
+
+people:
+  - id: arpit
+    name: Arpit
+    github: arpitlall20
+    roles: [CTO, CFO]
+    note: >
+      Founder. Leads the finance agents (as CFO) and the platform + IT team (as CTO).
+
+  # Placeholders — fill these in as the team grows. Until then, the policies in
+  # config/policies.yaml route high-value approvals to an external second approver.
+  - id: controller
+    name: "TBD — Financial Controller"
+    roles: [FINANCIAL_CONTROLLER]
+    placeholder: true
+  - id: it_lead
+    name: "TBD — IT Lead"
+    roles: [IT_LEAD]
+    placeholder: true
+  - id: security
+    name: "TBD — Security Officer"
+    roles: [SECURITY_OFFICER]
+    placeholder: true
+  - id: external_approver
+    name: "TBD — External accountant / board member"
+    roles: [EXTERNAL_APPROVER]
+    placeholder: true
+
+roles:
+  CFO:
+    title: Chief Financial Officer
+    leads: finance
+    responsibilities:
+      - Owns all finance agents and their outputs
+      - Approves journal entries and payments within policy limits
+      - Signs off month-end close and management reports
+      - Owns finance policies (config/policies.yaml)
+  CTO:
+    title: Chief Technology Officer
+    leads: it
+    responsibilities:
+      - Owns the agent platform, model providers and integrations
+      - Approves changes to agent prompts, tools and permissions (via pull request)
+      - Leads the IT team (human + agent)
+      - Owns security, access management and incident response
+  FINANCIAL_CONTROLLER:
+    title: Financial Controller
+    leads: finance
+    responsibilities:
+      - Second approver for high-value entries (dual control)
+      - Reviews auditor-agent findings
+  IT_LEAD:
+    title: IT Lead
+    leads: it
+    responsibilities:
+      - Runs daily IT health checks and on-call
+      - Manages deployments, backups and connector credentials
+  SECURITY_OFFICER:
+    title: Security Officer
+    leads: it
+    responsibilities:
+      - Quarterly access reviews of humans and agents
+      - Secrets rotation, vendor (model provider) risk reviews
+  EXTERNAL_APPROVER:
+    title: External Approver
+    leads: finance
+    responsibilities:
+      - Independent second signature while the CFO and CTO are the same person
