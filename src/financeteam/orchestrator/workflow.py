@@ -110,7 +110,7 @@ def run_workflow(rt: "Runtime", name: str, period: str, initiated_by: str = "cli
                     rt.audit.record("workflow.halted", step["checker"], {"step": sid, "verdict": verdict}, run_id)
                     save()
                     return state
-                exc = rt.approvals.request(action="exception_review", requested_by=step["checker"],
+                exc = rt.request_approval(action="exception_review", requested_by=step["checker"],
                                            payload={"step": sid, "findings": verdict.get("findings", [])},
                                            summary=f"Checker {step['checker']} did not pass step '{sid}'",
                                            run_id=run_id)
@@ -120,7 +120,7 @@ def run_workflow(rt: "Runtime", name: str, period: str, initiated_by: str = "cli
         if step.get("signoff"):
             path = run_dir / f"{sid}.md"
             path.write_text(res.text)
-            so = rt.approvals.request(action=step["signoff"], requested_by=step["agent"],
+            so = rt.request_approval(action=step["signoff"], requested_by=step["agent"],
                                       payload={"run_id": run_id, "document": str(path)},
                                       summary=f"Sign off '{sid}' for {period}", run_id=run_id)
             state["approvals"].append(so["id"])

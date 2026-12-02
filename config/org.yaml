@@ -1,5 +1,8 @@
-# Organisation chart: the humans who lead and govern the agent team.
-# Agents never approve anything — only people listed here can.
+# Organisation chart.
+#
+# People give FINAL approval. Agents can hold roles (Financial Controller, IT Lead, Security
+# Officer) and review every request first, but they can never approve or execute anything.
+# Final approval for everything comes from Arpit.
 
 organization:
   name: FinanceTeam
@@ -12,64 +15,50 @@ people:
     github: arpitlall20
     roles: [CTO, CFO]
     note: >
-      Founder. Leads the finance agents (as CFO) and the platform + IT team (as CTO).
+      Founder. Final approver for everything: finance as CFO, platform/access as CTO.
 
-  # Placeholders — fill these in as the team grows. Until then, the policies in
-  # config/policies.yaml route high-value approvals to an external second approver.
-  - id: controller
-    name: "TBD — Financial Controller"
-    roles: [FINANCIAL_CONTROLLER]
-    placeholder: true
-  - id: it_lead
-    name: "TBD — IT Lead"
-    roles: [IT_LEAD]
-    placeholder: true
-  - id: security
-    name: "TBD — Security Officer"
-    roles: [SECURITY_OFFICER]
-    placeholder: true
-  - id: external_approver
-    name: "TBD — External accountant / board member"
-    roles: [EXTERNAL_APPROVER]
-    placeholder: true
+# Roles held by agents (see `holds_role` in config/agents.yaml). These agents review and
+# recommend; the final decision is always Arpit's.
+agent_roles:
+  FINANCIAL_CONTROLLER: financial_controller
+  IT_LEAD: it_ops
+  SECURITY_OFFICER: security_officer
 
 roles:
   CFO:
     title: Chief Financial Officer
     leads: finance
+    held_by: person
     responsibilities:
+      - Final approver for journal entries, report sign-offs and exception reviews
       - Owns all finance agents and their outputs
-      - Approves journal entries and payments within policy limits
-      - Signs off month-end close and management reports
       - Owns finance policies (config/policies.yaml)
   CTO:
     title: Chief Technology Officer
     leads: it
+    held_by: person
     responsibilities:
+      - Final approver for access and integration changes
       - Owns the agent platform, model providers and integrations
-      - Approves changes to agent prompts, tools and permissions (via pull request)
-      - Leads the IT team (human + agent)
-      - Owns security, access management and incident response
+      - Leads the IT team (agents)
+      - Owns security and incident response
   FINANCIAL_CONTROLLER:
     title: Financial Controller
     leads: finance
+    held_by: agent
     responsibilities:
-      - Second approver for high-value entries (dual control)
-      - Reviews auditor-agent findings
+      - Reviews every finance approval request before it reaches the CFO
+      - Recommends approve / reject / needs more information, with reasons
   IT_LEAD:
     title: IT Lead
     leads: it
+    held_by: agent
     responsibilities:
-      - Runs daily IT health checks and on-call
-      - Manages deployments, backups and connector credentials
+      - Runs daily IT health checks and flags issues to the CTO
   SECURITY_OFFICER:
     title: Security Officer
     leads: it
+    held_by: agent
     responsibilities:
-      - Quarterly access reviews of humans and agents
-      - Secrets rotation, vendor (model provider) risk reviews
-  EXTERNAL_APPROVER:
-    title: External Approver
-    leads: finance
-    responsibilities:
-      - Independent second signature while the CFO and CTO are the same person
+      - Reviews access/integration change requests before they reach the CTO
+      - Access reviews and least-privilege recommendations

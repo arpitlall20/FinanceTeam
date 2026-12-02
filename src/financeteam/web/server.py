@@ -120,7 +120,8 @@ class WebApp:
                 }
             if path == "/api/org":
                 return {"organization": rt.settings.org.get("organization", {}), "people": self._people(),
-                        "roles": rt.settings.org.get("roles", {})}
+                        "roles": rt.settings.org.get("roles", {}),
+                        "agent_roles": rt.settings.org.get("agent_roles", {})}
             if path == "/api/agents":
                 return [{**a, "purpose": rt.settings.agent_config(a["agent"]).get("purpose", "")}
                         for a in access_review(rt)["agents"]]
@@ -185,7 +186,8 @@ class WebApp:
                     if not reason:
                         raise HttpError(400, "A reason is required to reject")
                     return rt.approvals.reject(aid, person, reason)
-                req = rt.approvals.approve(aid, person, body.get("note", ""))
+                req = rt.approvals.approve(aid, person, body.get("note", ""),
+                                           acknowledged=body.get("acknowledged") is True)
                 if req["status"] == "approved":
                     req = rt.execute_approved(aid)
                 return req

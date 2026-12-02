@@ -2,16 +2,16 @@
 
 An **agentic finance team**: analyst, bookkeeper, auditor, compliance officer, FP&A modeller and reporting agents, plus an **IT operations team**. Every agent is governed by people: a CFO, a CTO and approvers.
 
-> **Leadership:** Arpit ([@arpitlall20](https://github.com/arpitlall20)) is **CFO** (leads the finance agents) and **CTO** (leads the platform and the IT team). See [`config/org.yaml`](config/org.yaml).
+> **Leadership:** Arpit ([@arpitlall20](https://github.com/arpitlall20)) is **CFO** and **CTO** and gives **every final approval**. Agents hold the Financial Controller, IT Lead and Security Officer roles: they review and recommend, but never approve. See [`config/org.yaml`](config/org.yaml).
 
-Agents prepare, check and explain the work. **People approve.** Nothing that changes a ledger or an ERP runs until the right humans sign off, and everything is written to a tamper-evident audit log.
+Agents prepare, check and explain the work. Each request reaches Arpit with a **detailed brief** of exactly what he is approving: the effect on each account, on profit and on the balance sheet, automatic checks, risks, and the reviewing agent's recommendation. Nothing changes a ledger or an ERP until he approves, and everything is written to a tamper-evident audit log.
 
 ```mermaid
 flowchart TB
-    subgraph Leadership["People"]
+    subgraph Leadership["Decisions"]
         CFO["CFO — Arpit"]
         CTO["CTO — Arpit"]
-        APR["Second approver<br/>(Controller / External)"]
+        FC["Financial Controller agent<br/>(reviews, recommends)"]:::ind
     end
 
     subgraph Finance["Finance agents (report to CFO)"]
@@ -44,7 +44,7 @@ flowchart TB
     IT --> TOOLS
     TOOLS -- "write actions" --> GOV
     GOV -- "approve / reject" --> CFO
-    GOV --> APR
+    GOV -- "brief + review" --> FC
     TOOLS --> CONN
     CTO --> IT
     CFO --> Finance
@@ -62,7 +62,7 @@ cp .env.example .env            # add ANTHROPIC_API_KEY
 # Try it offline first: no API key, deterministic mock model
 financeteam --provider mock run month_end_close --period 2026-11
 financeteam approvals list
-financeteam approvals approve <id> --as arpit
+financeteam approvals approve <id> --as arpit   # shows the brief; type YES to approve
 
 # Then with Claude
 financeteam run month_end_close --period 2026-11
@@ -103,16 +103,17 @@ Other commands:
 | Financial Analyst | CFO | Variance analysis and commentary | No |
 | FP&A Modeller | CFO | Budgets, forecasts, scenarios | No |
 | Internal Auditor | CFO | Independently re-performs and challenges work | No (independent) |
+| Financial Controller | CFO | Reviews every finance approval request and recommends a decision | No (independent) |
 | Compliance Officer | CFO | Checks against policy and limits | No |
 | Reporting Analyst | CFO | Management pack | No |
-| IT Operations | CTO | Health, connectors, usage and cost | No |
-| Security & Access | CTO | Access reviews, least privilege | No (independent) |
+| IT Operations (IT Lead) | CTO | Health, connectors, usage and cost | No |
+| Security & Access (Security Officer) | CTO | Access reviews; reviews access-change requests | No (independent) |
 
 ## Controls built in
 
 - **Maker–checker:** workflow steps name a `checker`. An agent can never review its own work.
-- **Human approval for every write:** write tools are turned into approval requests. Above $10k, or on restricted accounts, **two different people** must approve.
-- **Segregation of duties:** independent agents can never hold write tools. Conflicting human roles (such as CFO and CTO held by one person) are flagged along with their mitigation.
+- **Final approval is yours, with a detailed brief:** write tools become approval requests. Each one comes with a brief built in code, plus a recommendation from an independent reviewing agent (Financial Controller or Security Officer). You confirm you have read the brief before approving. High-value entries and restricted accounts are flagged.
+- **Segregation of duties:** reviewing agents can never hold write tools, agents never review their own requests, and agents can never give final approval. Holding both CFO and CTO is recorded as an accepted risk, along with its mitigations.
 - **Hash-chained audit log:** every prompt, tool call, output and approval is logged, and any edit is detected.
 - **Numbers come from code:** reconciliations, variances and arithmetic run as tools, not as model guesses.
 - **Changes are reviewed:** `CODEOWNERS` sends changes to agents, policies and integrations to the CTO and CFO.

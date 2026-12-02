@@ -85,7 +85,7 @@ class ToolRegistry:
             raise ToolError(err)
 
         if tool.access == Access.WRITE:
-            req = ctx.runtime.approvals.request(
+            req = ctx.runtime.request_approval(
                 action=name,
                 requested_by=ctx.agent,
                 payload=args,
@@ -97,7 +97,8 @@ class ToolRegistry:
                 "status": "pending_approval",
                 "approval_id": req["id"],
                 "required": req["rule"],
-                "message": "Not executed. Queued for human approval.",
+                "agent_review": (req.get("agent_review") or {}).get("recommendation"),
+                "message": "Not executed. Queued for the final approver with a detailed brief.",
             })
         return json.dumps(tool.func(args, ctx), default=str)
 

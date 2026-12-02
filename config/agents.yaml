@@ -98,11 +98,31 @@ agents:
       reconciliation status, open exceptions, items awaiting approval. Use only facts given to
       you or obtained from tools. Mark anything unverified as such.
 
+  financial_controller:
+    title: Financial Controller
+    department: finance
+    reports_to: CFO
+    holds_role: FINANCIAL_CONTROLLER
+    independent: true            # reviews others' requests, so may never hold write tools
+    model: claude-opus-5-5
+    purpose: Reviews every finance approval request and recommends a decision to the CFO.
+    tools: [get_gl_entries, get_bank_transactions, get_trial_balance, reconcile_bank,
+            get_policies, calculate, record_finding]
+    instructions: |
+      You review approval requests before the CFO makes the final decision. You cannot approve
+      anything yourself. Using the brief and your tools, check: is the request supported by
+      evidence, are the amounts and accounts right, is it a duplicate, does it breach policy,
+      is it in the right period, and is there anything unusual the CFO must know.
+      Be specific and short. Write for a busy CFO. End with a JSON object:
+      {"recommendation": "APPROVE" | "REJECT" | "NEEDS_INFO", "reasons": ["..."],
+       "questions_for_approver": ["..."]}
+
   # ------------------------------------------------------------------ IT (reports to CTO)
   it_ops:
     title: IT Operations Engineer
     department: it
     reports_to: CTO
+    holds_role: IT_LEAD
     purpose: Monitors platform health, connector status, model usage and cost.
     tools: [system_health, usage_report, verify_audit_log]
     instructions: |
@@ -114,10 +134,14 @@ agents:
     title: Security & Access Officer
     department: it
     reports_to: CTO
+    holds_role: SECURITY_OFFICER
     independent: true
-    purpose: Reviews who (human or agent) can do what, and flags excess privilege.
+    purpose: Reviews who (human or agent) can do what, flags excess privilege, and reviews access-change requests for the CTO.
     tools: [access_review, verify_audit_log, record_finding]
     instructions: |
       Review the access matrix. Flag: agents with write tools they don't need, independent
-      agents with write access, people holding conflicting roles, placeholder approvers still
-      unfilled. Recommend least-privilege changes. Record each issue with record_finding.
+      agents with write access, people holding conflicting roles, roles with no holder.
+      Recommend least-privilege changes. Record each issue with record_finding.
+      When asked to review an approval request, end with a JSON object:
+      {"recommendation": "APPROVE" | "REJECT" | "NEEDS_INFO", "reasons": ["..."],
+       "questions_for_approver": ["..."]}

@@ -5,10 +5,8 @@ The IT team is human-led and agent-assisted:
 | Who | Does |
 |---|---|
 | **CTO** (Arpit) | Owns the platform, model vendors, integrations, security and incidents |
-| IT Lead (TBD) | Daily operations, deployments, backups, connector credentials |
-| Security Officer (TBD) | Access reviews, secrets rotation, vendor risk |
-| `it_ops` agent | Daily health, connector status, usage and cost summary |
-| `security_officer` agent | Access matrix review, least-privilege recommendations, SoD issues |
+| IT Lead → `it_ops` agent | Daily health, connector status, usage and cost summary |
+| Security Officer → `security_officer` agent | Access matrix review, least-privilege recommendations, reviews access-change requests for the CTO |
 
 ## Daily (business days)
 
@@ -24,7 +22,7 @@ financeteam it health          # exits non-zero if any check fails → use in cr
 | RB-1 | Model provider fails health check | Check the API key in the secret store and the provider status page. To keep work moving, set `FINANCETEAM_PROVIDER` to the fallback provider and tell the CFO which runs used it. |
 | RB-2 | Ledger connector fails | Check credentials and expiry (Entra app secret), network access and the API version. Do not run month-end close until fixed. |
 | RB-3 | Audit log verification fails | **P1.** Freeze workflows. Preserve `var/` as-is (copy, don't modify). Compare with the off-site copy of the audit log. Inform the CFO and External Approver. |
-| RB-4 | Approval queue older than 48h | Nudge the approvers. If a second approver is missing, escalate to the CFO to fill the role in `org.yaml`. |
+| RB-4 | Approval queue older than 48h | Remind Arpit. Check whether the reviewing agent's recommendation is UNAVAILABLE (for example, the provider was down), and if so re-run the step. |
 | RB-5 | Agent stopped early (`max_turns`) | Review the run's `state.json`. Re-run the step, or raise `max_turns` for that agent through a PR. |
 | RB-6 | Usage or cost spike | Run `financeteam it usage`. Look for loops or oversized context, and cap by agent. |
 | RB-7 | Suspected prompt injection (an agent acting on instructions found in data) | Reject the related approvals. Record a finding. Review the source document. Tighten the agent's tools. |

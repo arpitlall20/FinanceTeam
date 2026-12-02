@@ -34,11 +34,14 @@ def test_run_approve_and_execute_via_api(app):
 
     pending = app.handle("GET", "/api/approvals", {"status": ["pending"]}, {})
     journal = next(a for a in pending if a["action"] == "post_journal_entry")
-    out = app.handle("POST", f"/api/approvals/{journal['id']}/approve", {}, {"person": "arpit"})
+    assert journal["brief"]["effect"] and journal["agent_review"]["recommendation"] == "APPROVE"
+    with pytest.raises(Exception, match="read the approval brief"):
+        app.handle("POST", f"/api/approvals/{journal['id']}/approve", {}, {"person": "arpit"})
+    out = app.handle("POST", f"/api/approvals/{journal['id']}/approve", {}, {"person": "arpit", "acknowledged": True})
     assert out["status"] == "executed"
     # cannot execute twice
     with pytest.raises(Exception):
-        app.handle("POST", f"/api/approvals/{journal['id']}/approve", {}, {"person": "arpit"})
+        app.handle("POST", f"/api/approvals/{journal['id']}/approve", {}, {"person": "arpit", "acknowledged": True})
 
 
 def test_reject_needs_reason_and_person(app, rt):

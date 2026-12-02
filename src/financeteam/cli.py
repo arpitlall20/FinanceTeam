@@ -84,9 +84,16 @@ def cmd_approvals(rt, args) -> None:
     if not args.id:
         sys.exit("approval id required")
     if args.action == "show":
-        _p(rt.approvals.get(args.id))
+        print_brief(rt.approvals.get(args.id))
     elif args.action == "approve":
-        req = rt.approvals.approve(args.id, args.as_, args.note or "")
+        req = rt.approvals.get(args.id)
+        print_brief(req)
+        confirmed = args.confirm
+        if not confirmed and sys.stdin.isatty():
+            confirmed = input("\nType YES to give final approval: ").strip() == "YES"
+        if not confirmed:
+            sys.exit("Not approved. Read the brief above, then re-run with --confirm (or type YES).")
+        req = rt.approvals.approve(args.id, args.as_, args.note or "", acknowledged=True)
         print(f"{req['id']}: {req['status']} ({len(req['approvals'])}/{req['rule'].get('distinct_approvers', 1)})")
         if req["status"] == "approved":
             done = rt.execute_approved(args.id)
@@ -94,6 +101,42 @@ def cmd_approvals(rt, args) -> None:
     elif args.action == "reject":
         req = rt.approvals.reject(args.id, args.as_, args.reason or "no reason given")
         print(f"{req['id']}: rejected")
+
+
+def print_brief(req: dict) -> None:
+    b = req.get("brief") or {}
+    mark = {"pass": "✅", "warn": "⚠️ ", "fail": "❌"}
+    print(f"\n{b.get('headline', req['summary'])}   [{req['status']}]  {req['id']}")
+    print("=" * 78)
+    for label, key in (("What", "what"), ("Why", "why")):
+        if b.get(key):
+            print(f"{label}: {b[key]}")
+    if b.get("effect"):
+        print("\nEffect on the accounts:")
+        for e in b["effect"]:
+            print(f"  {e['side']:<6} {e['account']:<6} {e['amount']:>12,.2f}   {e['plain_english']}")
+    for label, key in (("Profit", "profit_effect"), ("System", "system_effect")):
+        if b.get(key):
+            print(f"{label}: {b[key]}")
+    for f in b.get("findings", []):
+        print(f"  • finding: {f}")
+    if b.get("checks"):
+        print("\nChecks:")
+        for c in b["checks"]:
+            print(f"  {mark.get(c['status'], '•')} {c['check']}: {c['detail']}")
+    for r in b.get("risks", []):
+        print(f"  ⚠️  RISK: {r}")
+    rv = req.get("agent_review")
+    if rv:
+        print(f"\n{rv.get('title') or rv.get('agent')} recommends: {rv.get('recommendation')}")
+        for r in rv.get("reasons", []):
+            print(f"  - {r}")
+        for q in rv.get("questions", []):
+            print(f"  ? {q}")
+    if b.get("if_approved"):
+        print(f"\nIf you approve: {b['if_approved']}")
+        print(f"If you reject:  {b['if_rejected']}")
+    print(f"Final approver: {b.get('final_approver', req['rule']['any_of_roles'])}")
 
 
 def cmd_audit(rt, args) -> None:
@@ -162,6 +205,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap_.add_argument("--note")
     ap_.add_argument("--reason")
     ap_.add_argument("--all", action="store_true")
+    ap_.add_argument("--confirm", action="store_true", help="confirm you have read the approval brief")
     ap_.set_defaults(fn=cmd_approvals)
 
     au = sub.add_parser("audit")

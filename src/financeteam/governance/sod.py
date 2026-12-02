@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class Issue:
-    level: str        # "error" | "warning"
+    level: str        # "error" | "warning" | "info"
     code: str
     message: str
 
@@ -51,25 +51,47 @@ def validate(settings: "Settings", registry: "ToolRegistry",
                 issues.append(Issue("error", "SOD_SELF_REVIEW",
                                     f"workflow {wf.get('name')} step {step.get('id')}: agent reviews its own work"))
 
-    # --- people: conflicting roles --------------------------------------------
+    # --- people: conflicting roles (accepted risks are reported as info) -------
     for rule in settings.policies.get("segregation_of_duties", {}).get("conflicting_roles", []):
         pair = set(rule["roles"])
         for person in settings.org.get("people", []):
             if pair <= set(person.get("roles", [])):
-                issues.append(Issue("warning", "SOD_ROLE_CONFLICT",
+                acc = rule.get("accepted") or {}
+                level = "info" if acc.get("by") == person["id"] else "warning"
+                suffix = f" Accepted by {acc['by']} on {acc.get('date')}." if level == "info" else ""
+                issues.append(Issue(level, "SOD_ROLE_CONFLICT",
                                     f"{person['id']} holds {sorted(pair)}. Risk: {rule['risk'].strip()} "
-                                    f"Mitigation: {rule['mitigation'].strip()}"))
+                                    f"Mitigation: {rule['mitigation'].strip()}{suffix}"))
 
-    # --- approval rules must be satisfiable ------------------------------------
+    # --- roles held by agents ----------------------------------------------------
+    for role, agent in (settings.org.get("agent_roles") or {}).items():
+        if role not in roles:
+            issues.append(Issue("error", "UNKNOWN_ROLE", f"agent_roles lists unknown role {role}"))
+        if agent not in settings.agent_names():
+            issues.append(Issue("error", "UNKNOWN_AGENT", f"role {role} is assigned to unknown agent '{agent}'"))
+        elif settings.agent_config(agent).get("holds_role") != role:
+            issues.append(Issue("warning", "ROLE_MISMATCH", f"{agent} should declare holds_role: {role}"))
+
+    # --- approval rules: a real person must give final approval; reviewers must be independent
     real_people = [p for p in settings.org.get("people", []) if not p.get("placeholder")]
     for rule in settings.policies.get("approvals", {}).get("rules", []):
-        eligible = {p["id"] for p in real_people if set(rule["any_of_roles"]) & set(p.get("roles", []))}
+        final_roles = rule.get("final_approver_roles") or rule.get("any_of_roles") or []
+        if set(final_roles) & set(settings.org.get("agent_roles") or {}):
+            issues.append(Issue("error", "AGENT_FINAL_APPROVER",
+                                f"rule for '{rule['action']}' lets an agent-held role give final approval"))
+        eligible = {p["id"] for p in real_people if set(final_roles) & set(p.get("roles", []))}
         need = rule.get("distinct_approvers", 1)
         if len(eligible) < need:
             issues.append(Issue("warning", "APPROVAL_UNSATISFIABLE",
-                                f"rule for '{rule['action']}' (max_amount={rule.get('max_amount', 'none')})"
-                                f" needs {need} distinct approvers from {rule['any_of_roles']} but only "
-                                f"{len(eligible)} real person(s) qualify — fill placeholders in config/org.yaml"))
+                                f"rule for '{rule['action']}' needs {need} final approver(s) from {final_roles} "
+                                f"but only {len(eligible)} person(s) qualify — see config/org.yaml"))
+        reviewer = rule.get("agent_review")
+        if reviewer:
+            if reviewer not in settings.agent_names():
+                issues.append(Issue("error", "UNKNOWN_REVIEWER", f"rule for '{rule['action']}' uses unknown reviewer '{reviewer}'"))
+            elif not settings.agent_config(reviewer).get("independent"):
+                issues.append(Issue("warning", "REVIEWER_NOT_INDEPENDENT",
+                                    f"reviewer '{reviewer}' for '{rule['action']}' should be marked independent"))
 
     for p in settings.org.get("people", []):
         if p.get("placeholder"):
