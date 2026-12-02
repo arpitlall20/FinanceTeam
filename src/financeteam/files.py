@@ -53,9 +53,13 @@ def _truncate(text: str) -> str:
 
 # ----------------------------------------------------------------------------- conversions
 def xlsx_to_text(data: bytes) -> str:
+    import warnings
+
     from openpyxl import load_workbook
 
-    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    with warnings.catch_warnings():          # e.g. "Data Validation extension is not supported" — harmless
+        warnings.simplefilter("ignore", UserWarning)
+        wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     parts = []
     for ws in wb.worksheets:
         buf = io.StringIO()

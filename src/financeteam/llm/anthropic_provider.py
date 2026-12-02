@@ -60,17 +60,25 @@ class AnthropicProvider(LLMProvider):
             out.append({"role": m["role"], "content": blocks})
         return out
 
-    def complete(self, *, system, messages, tools, model, max_tokens=None, temperature=0.0) -> LLMResponse:
+    def complete(self, *, system, messages, tools, model, max_tokens=None, temperature=None) -> LLMResponse:
         kwargs: dict[str, Any] = dict(
             model=model,
             system=system,
             messages=self._to_anthropic(messages),
             max_tokens=max_tokens or self.default_max_tokens,
-            temperature=temperature,
         )
+        if temperature is not None:
+            kwargs["temperature"] = temperature
         if tools:
             kwargs["tools"] = tools
-        resp = self.client.messages.create(**kwargs)
+        try:
+            resp = self.client.messages.create(**kwargs)
+        except TypeError as exc:
+            # Newer SDK/model versions drop sampling settings; retry without them.
+            if "temperature" not in str(exc) or "temperature" not in kwargs:
+                raise
+            kwargs.pop("temperature")
+            resp = self.client.messages.create(**kwargs)
         text_parts, calls = [], []
         for block in resp.content:
             if block.type == "text":

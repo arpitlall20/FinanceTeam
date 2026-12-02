@@ -47,9 +47,10 @@ class LLMProvider(ABC):
         tools: list[dict[str, Any]],
         model: str,
         max_tokens: int = 4096,
-        temperature: float = 0.0,
+        temperature: float | None = None,
     ) -> LLMResponse:
-        """Run one model turn. `tools` items are {"name", "description", "input_schema"}."""
+        """Run one model turn. `tools` items are {"name", "description", "input_schema"}.
+        `temperature` is optional: providers send it only when set."""
 
     def health_check(self) -> tuple[bool, str]:
         return True, "ok"

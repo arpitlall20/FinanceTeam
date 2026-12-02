@@ -60,7 +60,7 @@ class OpenAICompatibleProvider(LLMProvider):
                     out.append({"role": "user", "content": "\n".join(texts)})
         return out
 
-    def complete(self, *, system, messages, tools, model, max_tokens=None, temperature=0.0) -> LLMResponse:
+    def complete(self, *, system, messages, tools, model, max_tokens=None, temperature=None) -> LLMResponse:
         key = os.environ.get(self.api_key_env)
         if not key:
             raise RuntimeError(f"{self.api_key_env} is not set")
@@ -68,8 +68,9 @@ class OpenAICompatibleProvider(LLMProvider):
             "model": model,
             "messages": self._to_openai(system, messages),
             "max_tokens": max_tokens or self.default_max_tokens,
-            "temperature": temperature,
         }
+        if temperature is not None:
+            body["temperature"] = temperature
         if tools:
             body["tools"] = [
                 {"type": "function",
