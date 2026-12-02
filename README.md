@@ -71,6 +71,10 @@ financeteam ask analyst "Why did software costs rise in 2026-11 vs 2026-10?"
 
 ### Web app (control centre)
 
+**On Windows, just double-click `Start FinanceTeam.bat`.** The first time, it sets everything up. After that it updates the project from GitHub and opens the app in your browser. It uses Claude when `ANTHROPIC_API_KEY` is set in `.env`, and the offline demo model otherwise. Close the black window to stop it. For a desktop icon, right-click the file → **Send to → Desktop (create shortcut)**.
+
+Or from a terminal:
+
 ```bash
 financeteam web                     # opens http://127.0.0.1:8000 in your browser
 financeteam --provider mock web     # same, offline with the mock model
