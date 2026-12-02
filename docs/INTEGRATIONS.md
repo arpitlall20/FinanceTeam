@@ -40,7 +40,7 @@ ledger:
 The Model Context Protocol (MCP) is the standard way to plug outside systems into AI agents. Microsoft provides MCP servers for **Business Central**, **Dynamics 365 Finance & Operations (ERP MCP)** and **Dataverse** (used by Dynamics 365 Sales and Customer Service). Many other products have one too (Xero, Slack, SQL databases, SharePoint, and more).
 
 ```bash
-pip install -e ".[mcp]"
+pip install -e ".[mcp]"      # Start FinanceTeam.bat installs this for you
 ```
 
 ```yaml
@@ -54,7 +54,7 @@ mcp_servers:
     write_tools: []                                # e.g. ["create_purchase_invoice"] → approval-gated
 ```
 
-What happens next:
+What happens next (you can check it on the web app's **Integrations** page):
 
 - Each MCP tool is registered as `bc__<tool>` and granted only to the listed agents.
 - Tools are **read-only** unless named in `write_tools`. Write tools become approval requests.

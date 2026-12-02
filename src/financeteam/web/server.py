@@ -30,6 +30,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .. import ai_settings
 from ..ai_settings import SettingsError
+from ..files import SUPPORTED, FileError, list_outputs, prepare_attachments
 from ..governance.approvals import ApprovalError
 from ..it.health import access_review, run_health_checks, usage_report
 from ..orchestrator.workflow import WorkflowError, run_workflow
@@ -39,6 +40,12 @@ STATIC = Path(__file__).parent / "static"
 CONFIG_FILES = {"org", "agents", "policies", "models", "integrations"}
 RUN_ID = re.compile(r"^run_[A-Za-z0-9_]+$")
 APR_ID = re.compile(r"^apr_[a-f0-9]+$")
+REF_ID = re.compile(r"^(run|ask)_[A-Za-z0-9_]+$")
+MAX_BODY = 45 * 1024 * 1024          # room for attachments (base64)
+MIME = {".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".csv": "text/csv", ".md": "text/markdown", ".txt": "text/plain", ".html": "text/html",
+        ".json": "application/json"}
 
 
 class HttpError(Exception):
@@ -150,7 +157,8 @@ class WebApp:
                     raise HttpError(404, "run not found")
                 summary = d / "summary.md"
                 return {"state": json.loads((d / "state.json").read_text()),
-                        "summary": summary.read_text() if summary.exists() else ""}
+                        "summary": summary.read_text() if summary.exists() else "",
+                        "files": list_outputs(rt.settings.var_dir, rid)}
             if m := re.fullmatch(r"/api/jobs/([^/]+)", path):
                 job = self.jobs.get(m.group(1))
                 if not job:
@@ -173,6 +181,14 @@ class WebApp:
             if path == "/api/findings":
                 f = rt.settings.var_dir / "findings.jsonl"
                 return [json.loads(x) for x in f.read_text().splitlines() if x.strip()][::-1] if f.exists() else []
+            if m := re.fullmatch(r"/api/outputs/([^/]+)", path):
+                if not REF_ID.match(m.group(1)):
+                    raise HttpError(404, "not found")
+                return list_outputs(rt.settings.var_dir, m.group(1))
+            if path == "/api/integrations":
+                return self._integrations()
+            if path == "/api/files/supported":
+                return {"types": SUPPORTED, "max_files": 10, "max_mb_each": 15, "max_mb_total": 30}
             if path == "/api/settings/ai":
                 return ai_settings.status(rt)
             if m := re.fullmatch(r"/api/config/([a-z]+)", path):
@@ -223,15 +239,45 @@ class WebApp:
                     raise HttpError(400, "Unknown agent")
                 if not question:
                     raise HttpError(400, "Ask a question")
+                ref = "ask_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "_" + uuid.uuid4().hex[:6]
+                blocks = prepare_attachments(body.get("attachments") or [],
+                                             rt.settings.var_dir / "uploads" / ref)
+                names = [b.get("name") or b.get("attachment") for b in blocks]
 
                 def ask() -> dict[str, Any]:
-                    res = rt.agent(agent).run(question)
-                    return {"agent": agent, "question": question, "answer": res.text,
+                    res = rt.agent(agent).run(question, run_id=ref, attachments=blocks)
+                    return {"agent": agent, "question": question, "answer": res.text, "ref": ref,
+                            "attachments": names, "files": list_outputs(rt.settings.var_dir, ref),
                             "tool_calls": res.tool_calls, "approvals_requested": res.approvals_requested}
 
-                return self._start_job("ask", f"{agent}: {question[:60]}", ask)
+                label = f"{agent}: {question[:60]}" + (f" (+{len(names)} file{'s' if len(names) > 1 else ''})" if names else "")
+                return self._start_job("ask", label, ask)
 
         raise HttpError(404, f"No route {method} {path}")
+
+    def _integrations(self) -> dict[str, Any]:
+        from ..integrations.mcp_bridge import mcp_available
+
+        rt = self.rt
+        try:
+            ok, detail = rt.ledger.health_check()
+        except Exception as exc:  # noqa: BLE001
+            ok, detail = False, str(exc)
+        servers = []
+        for srv in rt.settings.integrations.get("mcp_servers") or []:
+            tools = [{"name": t.name, "access": t.access.value, "description": t.description}
+                     for t in rt.registry.tools.values() if t.source == f"mcp:{srv['name']}"]
+            servers.append({"name": srv["name"], "command": " ".join([srv.get("command", "")] + srv.get("args", [])),
+                            "grant_to": srv.get("grant_to", []), "write_tools": srv.get("write_tools", []),
+                            "connected": bool(tools), "tools": tools})
+        return {
+            "ledger": {"type": rt.ledger.name, "healthy": ok, "detail": detail,
+                       "bank_account": rt.ledger.bank_account},
+            "mcp_installed": mcp_available(),
+            "mcp_servers": servers,
+            "warnings": rt.integration_warnings,
+            "grants": rt.grants,
+        }
 
     def _provider_label(self) -> str:
         o = self.rt.settings.provider_override
@@ -285,23 +331,42 @@ def make_handler(app: WebApp, allowed_hosts: set[str], token: str | None):
                 url = urlparse(self.path)
                 if method == "GET" and url.path in ("/", "/index.html"):
                     return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+                if method == "GET" and (m := re.fullmatch(r"/api/outputs/([^/]+)/([^/]+)", url.path)):
+                    return self._download(*m.groups())
                 body: dict[str, Any] = {}
                 if method == "POST":
                     if self.headers.get("X-FinanceTeam") != "1" or \
                             "application/json" not in (self.headers.get("Content-Type") or ""):
                         raise HttpError(403, "Bad request origin")
                     length = int(self.headers.get("Content-Length") or 0)
-                    if length > 100_000:
+                    if length > (MAX_BODY if url.path == "/api/ask" else 1_000_000):
                         raise HttpError(413, "Request too large")
                     body = json.loads(self.rfile.read(length) or b"{}")
                 self._send(200, app.handle(method, url.path, parse_qs(url.query), body))
             except HttpError as e:
                 self._send(e.status, {"error": str(e)})
-            except (ApprovalError, WorkflowError, SettingsError, KeyError, ValueError) as e:
+            except (ApprovalError, WorkflowError, SettingsError, FileError, KeyError, ValueError) as e:
                 self._send(400, {"error": str(e)})
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self._send(500, {"error": f"Server error: {e}"})
+
+        def _download(self, ref: str, name: str) -> None:
+            from urllib.parse import unquote
+
+            name = unquote(name)
+            base = (app.rt.settings.var_dir / "outputs" / ref).resolve()
+            path = (base / name).resolve()
+            if not REF_ID.match(ref) or path.parent != base or not path.is_file():
+                raise HttpError(404, "file not found")
+            data = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", MIME.get(path.suffix.lower(), "application/octet-stream"))
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
 
         def do_GET(self) -> None:  # noqa: N802
             self._dispatch("GET")

@@ -16,6 +16,7 @@ from .integrations import LedgerConnector, build_ledger
 from .integrations.mcp_bridge import load_mcp_tools
 from .it.tools import register_it_tools
 from .tools.base import ToolContext, ToolRegistry
+from .tools.file_tools import register_file_tools
 from .tools.finance import register_finance_tools
 
 
@@ -107,6 +108,7 @@ def build_runtime(settings: Settings | None = None, **kwargs: Any) -> Runtime:
     registry = ToolRegistry()
     register_finance_tools(registry)
     register_it_tools(registry)
+    register_file_tools(registry)
     rt = Runtime(
         settings=settings,
         audit=audit,

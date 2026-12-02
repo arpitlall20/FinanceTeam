@@ -81,7 +81,7 @@ financeteam web                     # opens http://127.0.0.1:8000 in your browse
 financeteam --provider mock web     # same, offline with the mock model
 ```
 
-From the browser you can start workflows, approve or reject journal entries and sign-offs, read each run's step-by-step output and the auditor's verdicts, ask any agent a question, see the org chart and every agent's permissions, check IT health, access issues and model usage, and browse the audit trail. It runs only on your own computer and needs no extra installs. Press **Ctrl+C** in the terminal to stop it.
+From the browser you can **ask any agent to do something, with up to 10 attachments** (PDF, images, Excel, Word, CSV, text) and **get files back** (Excel, CSV, Word, Markdown) to download. You can also start workflows, approve or reject journal entries and sign-offs, read each run's step-by-step output and the auditor's verdicts, ask any agent a question, see the org chart and every agent's permissions, check IT health, access issues and model usage, and browse the audit trail. It runs only on your own computer and needs no extra installs. Press **Ctrl+C** in the terminal to stop it.
 
 Other commands:
 
@@ -107,6 +107,7 @@ Other commands:
 | Financial Controller | CFO | Reviews every finance approval request and recommends a decision | No (independent) |
 | Compliance Officer | CFO | Checks against policy and limits | No |
 | Reporting Analyst | CFO | Management pack | No |
+| Finance Assistant | CFO | General helper: reads your attachments, answers questions, makes spreadsheets and documents | No |
 | IT Operations (IT Lead) | CTO | Health, connectors, usage and cost | No |
 | Security & Access (Security Officer) | CTO | Access reviews; reviews access-change requests | No (independent) |
 
