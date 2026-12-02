@@ -1,7 +1,14 @@
 @echo off
 setlocal
 title FinanceTeam
-cd /d "%~dp0"
+rem Run from a temporary copy, so updating this file with "git pull" can't disturb it mid-run
+if "%FT_FROM_TEMP%"=="1" goto :fromtemp
+set "FT_HOME=%~dp0"
+set "FT_FROM_TEMP=1"
+copy /y "%~f0" "%TEMP%\start-financeteam.bat" >nul
+"%TEMP%\start-financeteam.bat"
+:fromtemp
+cd /d "%FT_HOME%"
 
 echo.
 echo  ===============================
@@ -26,11 +33,18 @@ call ".venv\Scripts\activate.bat"
 rem ---- 3. Get the latest version (skipped quietly if offline or edited) --
 git pull --ff-only >nul 2>nul
 
-if exist ".venv\Scripts\financeteam.exe" goto :installed
-echo  Installing FinanceTeam...
+rem (Re)install when first run or when the project's requirements changed
+if not exist ".venv\Scripts\financeteam.exe" goto :install
+if not exist ".venv\pyproject.installed" goto :install
+fc /b "pyproject.toml" ".venv\pyproject.installed" >nul 2>nul
+if errorlevel 1 goto :install
+goto :installed
+:install
+echo  Installing / updating FinanceTeam...
 python -m pip install --quiet --upgrade pip
-python -m pip install --quiet -e ".[anthropic]"
+python -m pip install --quiet -e ".[anthropic,mcp]"
 if errorlevel 1 goto :fail
+copy /y "pyproject.toml" ".venv\pyproject.installed" >nul
 :installed
 
 rem ---- 4. Claude if an API key is in .env, otherwise demo mode -----------

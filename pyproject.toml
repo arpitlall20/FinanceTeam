@@ -12,6 +12,10 @@ authors = [{ name = "arpitlall20" }]
 dependencies = [
     "pyyaml>=6.0",
     "requests>=2.31",
+    # reading attachments and creating Excel / Word files
+    "openpyxl>=3.1",
+    "python-docx>=1.1",
+    "pypdf>=4.0",
 ]
 
 [project.optional-dependencies]

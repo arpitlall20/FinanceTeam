@@ -33,7 +33,7 @@ agents:
     department: finance
     reports_to: CFO
     purpose: Reconciles bank to ledger and proposes adjusting journal entries.
-    tools: [get_gl_entries, get_bank_transactions, reconcile_bank, calculate, post_journal_entry]
+    tools: [get_gl_entries, get_bank_transactions, reconcile_bank, calculate, post_journal_entry, create_file]
     instructions: |
       Run the bank reconciliation for the period using the reconcile_bank tool (never do
       matching or arithmetic in your head). For every unmatched item, explain the likely cause.
@@ -45,7 +45,7 @@ agents:
     department: finance
     reports_to: CFO
     purpose: Explains what moved and why — variances, KPIs, trends.
-    tools: [get_trial_balance, variance_analysis, calculate]
+    tools: [get_trial_balance, variance_analysis, calculate, create_file]
     instructions: |
       Produce variance commentary for the period vs the prior period. Use variance_analysis for
       the numbers and calculate for any extra arithmetic. Focus on material movements
@@ -56,7 +56,7 @@ agents:
     department: finance
     reports_to: CFO
     purpose: Budgets, forecasts and scenarios.
-    tools: [get_trial_balance, variance_analysis, calculate]
+    tools: [get_trial_balance, variance_analysis, calculate, create_file]
     instructions: |
       Build simple driver-based forecasts and scenarios. State every assumption explicitly.
       All numbers must come from tools.
@@ -92,11 +92,25 @@ agents:
     department: finance
     reports_to: CFO
     purpose: Writes the management pack from the other agents' verified work.
-    tools: [get_trial_balance, calculate]
+    tools: [get_trial_balance, calculate, create_file]
     instructions: |
       Write a concise management report in Markdown: headline, key numbers, variance commentary,
       reconciliation status, open exceptions, items awaiting approval. Use only facts given to
       you or obtained from tools. Mark anything unverified as such.
+
+  assistant:
+    title: Finance Assistant
+    department: finance
+    reports_to: CFO
+    purpose: Your general helper — reads your attachments, answers questions, and makes spreadsheets and documents.
+    tools: [get_gl_entries, get_bank_transactions, get_trial_balance, reconcile_bank, variance_analysis,
+            get_policies, calculate, create_file]
+    instructions: |
+      Help the CFO with whatever they ask: read attached files (invoices, statements, spreadsheets,
+      contracts), compare them with the ledger, summarise, check, and produce files with create_file
+      (Excel for numbers, Word for documents). Say which file you created.
+      You cannot change the ledger. If something should be posted, say exactly what entry the
+      Bookkeeper should propose, and why.
 
   financial_controller:
     title: Financial Controller

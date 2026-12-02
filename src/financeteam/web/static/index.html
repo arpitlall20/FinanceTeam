@@ -121,6 +121,12 @@ pre{background:#0f1729;color:#dbe3f4;padding:14px;border-radius:8px;overflow:aut
 .banner.warn{background:var(--warn-soft);color:var(--warn);border:1px solid #f9d9b6}
 .banner.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe6d4}
 .banner.bad{background:var(--bad-soft);color:var(--bad);border:1px solid #f4c5c0}
+.drop{border:2px dashed #c9d2e3;border-radius:10px;padding:18px;text-align:center;color:var(--muted);margin-top:10px;cursor:pointer;transition:.15s}
+.drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.filechip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 6px 4px 10px;margin:6px 6px 0 0;font-size:12.5px}
+.filechip button{border:none;padding:0 6px;background:transparent;color:var(--muted)}
+.dl{display:inline-flex;align-items:center;gap:8px;border:1px solid #bfe6d4;background:var(--ok-soft);color:var(--ok);border-radius:8px;padding:6px 12px;margin:6px 8px 0 0;font-size:13px;font-weight:600}
+.dl:hover{text-decoration:none;filter:brightness(.97)}
 .keybox{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .keybox input{flex:1;min-width:280px;font-family:var(--mono)}
 .result{margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px}
@@ -144,6 +150,7 @@ pre{background:#0f1729;color:#dbe3f4;padding:14px;border-radius:8px;overflow:aut
     <a href="#/ask" data-nav="ask">✦ Ask an agent</a>
     <div class="sec">Organisation</div>
     <a href="#/team" data-nav="team">◉ Team</a>
+    <a href="#/integrations" data-nav="integrations">⇄ Integrations</a>
     <a href="#/it" data-nav="it">⚙ IT &amp; Security</a>
     <a href="#/audit" data-nav="audit">≡ Audit trail</a>
     <a href="#/settings" data-nav="settings">⌘ Settings</a>
@@ -259,6 +266,20 @@ function renderJobs() {
 }
 
 // ---------------------------------------------------------------- shared bits
+const fileIcon = n => ({xlsx: "📊", csv: "📊", docx: "📄", md: "📝", txt: "📝", html: "🌐", json: "🧾"}[n.split(".").pop().toLowerCase()] || "📎");
+const kb = b => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+function downloads(ref, files) {
+  if (!files || !files.length) return "";
+  return `<div style="margin-top:10px"><div class="bh">Files created for you</div>${files.map(f =>
+    `<a class="dl" href="/api/outputs/${encodeURIComponent(ref)}/${encodeURIComponent(f.name)}" download>${fileIcon(f.name)} ${esc(f.name)} <span class="small" style="font-weight:400">${kb(f.size)}</span></a>`).join("")}</div>`;
+}
+const readB64 = file => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result).split(",")[1] || "");
+  r.onerror = () => rej(new Error("Couldn't read " + file.name));
+  r.readAsDataURL(file);
+});
+
 async function refreshProvider() {
   try { const o = await api("/api/overview"); $("#provider").textContent = o.provider; } catch {}
 }
@@ -463,11 +484,12 @@ const PAGES = {
   },
 
   async runDetail(v, id) {
-    const {state: s, summary} = await api(`/api/runs/${encodeURIComponent(id)}`);
+    const {state: s, summary, files} = await api(`/api/runs/${encodeURIComponent(id)}`);
     const aprs = await Promise.all(s.approvals.map(a => api(`/api/approvals/${a}`).catch(() => null)));
     $("#page-title").textContent = `${s.workflow.replace(/_/g, " ")} · ${s.period}`;
     v.innerHTML = `<div class="row" style="margin-bottom:16px"><a href="#/runs">← All runs</a><span class="spacer"></span>
         ${statusBadge(s.status)}<span class="small muted">${esc(s.run_id)} · started by ${esc(s.initiated_by)} · ${when(s.started_at)}</span></div>
+      ${files && files.length ? `<div class="card" style="margin-bottom:16px">${downloads(s.run_id, files)}</div>` : ""}
       ${aprs.filter(a => a && a.status === "pending").length ? `<div class="card"><h2>Waiting for approval in this run</h2>
           ${aprs.filter(a => a && a.status === "pending").map(approvalCard).join("")}</div>` : ""}
       <div class="card" style="margin-top:16px"><h2>Steps</h2>
@@ -486,34 +508,95 @@ const PAGES = {
   },
 
   async ask(v) {
-    const agents = await api("/api/agents");
+    const [agents, sup] = await Promise.all([api("/api/agents"), api("/api/files/supported")]);
+    const def = store.get("ft.askAgent", "assistant");
+    let files = [];
     v.innerHTML = `<div class="card"><h2>Ask an agent</h2>
-        <div class="row" style="margin-bottom:10px"><select id="ask-agent">${agents.map(a => `<option value="${esc(a.agent)}">${esc(a.title)} — ${esc(a.department)}</option>`).join("")}</select>
+        <div class="row" style="margin-bottom:10px"><select id="ask-agent">${agents.map(a => `<option value="${esc(a.agent)}" ${a.agent === def ? "selected" : ""}>${esc(a.title)} — ${esc(a.department)}</option>`).join("")}</select>
           <span class="small muted" id="ask-purpose"></span></div>
-        <textarea id="ask-q" rows="3" placeholder="e.g. Why did software costs rise in 2026-11 vs 2026-10?"></textarea>
-        <div class="row" style="margin-top:10px"><button class="primary" id="ask-go">Ask</button>
-          <span class="small muted">Agents can only use their own tools. Anything that changes data comes back here for approval.</span></div>
+        <textarea id="ask-q" rows="4" placeholder="e.g. Check these 3 supplier invoices against the November ledger and give me an Excel summary of anything missing."></textarea>
+        <div class="drop" id="drop">📎 Drop files here or <b>click to attach</b> — up to ${sup.max_files} files, ${sup.max_mb_each} MB each
+          <div class="small" style="margin-top:4px">PDF, images, Excel, Word, CSV, text</div></div>
+        <input type="file" id="file-in" multiple hidden accept="${sup.types.join(",")}">
+        <div id="chips"></div>
+        <div class="row" style="margin-top:12px"><button class="primary" id="ask-go">Ask</button>
+          <span class="small muted">Agents can read your files and create spreadsheets and documents for you. Anything that changes your ledger still comes to you for approval.</span></div>
       </div><div id="answers"></div>`;
-    const purpose = () => { const a = agents.find(x => x.agent === $("#ask-agent").value); $("#ask-purpose").textContent = a ? a.purpose : ""; };
+    const purpose = () => { const a = agents.find(x => x.agent === $("#ask-agent").value); $("#ask-purpose").textContent = a ? a.purpose : ""; store.set("ft.askAgent", $("#ask-agent").value); };
     $("#ask-agent").onchange = purpose; purpose();
+    const chips = () => $("#chips").innerHTML = files.map((f, i) => `<span class="filechip">${fileIcon(f.name)} ${esc(f.name)} <span class="muted">${kb(f.size)}</span><button data-i="${i}" title="Remove">✕</button></span>`).join("");
+    const add = list => {
+      for (const f of list) {
+        const ext = "." + f.name.split(".").pop().toLowerCase();
+        if (!sup.types.includes(ext)) { toast(`${f.name}: unsupported file type`, true); continue; }
+        if (f.size > sup.max_mb_each * 1048576) { toast(`${f.name}: larger than ${sup.max_mb_each} MB`, true); continue; }
+        if (files.length >= sup.max_files) { toast(`At most ${sup.max_files} files`, true); break; }
+        files.push(f);
+      }
+      chips();
+    };
+    $("#chips").onclick = e => { if (e.target.dataset.i !== undefined) { files.splice(+e.target.dataset.i, 1); chips(); } };
+    const drop = $("#drop"), input = $("#file-in");
+    drop.onclick = () => input.click();
+    input.onchange = () => { add(input.files); input.value = ""; };
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+    drop.ondragleave = () => drop.classList.remove("over");
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); add(e.dataTransfer.files); };
+
     $("#ask-go").onclick = async () => {
-      const q = $("#ask-q").value.trim(); if (!q) return;
+      const q = $("#ask-q").value.trim(); if (!q) return toast("Type what you'd like the agent to do", true);
+      if (files.reduce((n, f) => n + f.size, 0) > sup.max_mb_total * 1048576) return toast(`Attachments over ${sup.max_mb_total} MB in total`, true);
       $("#ask-go").disabled = true;
       try {
-        const job = await api("/api/ask", {agent: $("#ask-agent").value, question: q});
+        const attachments = await Promise.all(files.map(async f => ({name: f.name, data: await readB64(f)})));
+        const job = await api("/api/ask", {agent: $("#ask-agent").value, question: q, attachments});
+        files = []; chips(); $("#ask-q").value = "";
         trackJob(job, j => {
-          $("#ask-go").disabled = false;
+          const btn = $("#ask-go"); if (btn) btn.disabled = false;
           if (j.status !== "done") return;
           const r = j.result, box = document.createElement("div");
           box.className = "card"; box.style.marginTop = "16px";
           box.innerHTML = `<h2>${esc(r.agent)}<span class="right small muted">${when(j.finished_at)}</span></h2>
-            <div class="small muted" style="margin-bottom:8px">Q: ${esc(r.question)}</div>${md(r.answer)}
-            ${r.tool_calls.length ? `<div style="margin-top:8px">${r.tool_calls.map(t => `<span class="chip">${esc(t.tool)}</span>`).join("")}</div>` : ""}
+            <div class="small muted" style="margin-bottom:8px">You: ${esc(r.question)}
+              ${r.attachments.length ? `<div>📎 ${r.attachments.map(esc).join(", ")}</div>` : ""}</div>
+            ${md(r.answer)}
+            ${downloads(r.ref, r.files)}
+            ${r.tool_calls.length ? `<details><summary>Tools used</summary>${r.tool_calls.map(t => `<span class="chip">${esc(t.tool)}</span>`).join("")}</details>` : ""}
             ${r.approvals_requested.length ? `<div class="banner warn" style="margin-top:10px">Created ${r.approvals_requested.length} approval request(s) — <a href="#/approvals">review</a></div>` : ""}`;
           const host = $("#answers"); host && host.prepend(box);
         });
       } catch (e) { toast(e.message, true); $("#ask-go").disabled = false; }
     };
+  },
+
+  async integrations(v) {
+    const x = await api("/api/integrations");
+    const icon = ok => ok ? "✅" : "❌";
+    v.innerHTML = `
+      <div class="card"><h2>Ledger (system of record)</h2>
+        <table><tr><td style="width:30px">${icon(x.ledger.healthy)}</td><td><b>${esc(x.ledger.type === "csv" ? "Sample CSV ledger" : x.ledger.type === "business_central" ? "Dynamics 365 Business Central" : x.ledger.type)}</b></td>
+          <td class="muted">${esc(x.ledger.detail)}</td><td class="small muted">bank account ${esc(x.ledger.bank_account)}</td></tr></table>
+        <div class="small muted" style="margin-top:8px">The finance tools (trial balance, reconciliation, journals) read from here. Switch to Business Central in <span class="mono">config/integrations.yaml</span> → <span class="mono">ledger: type: business_central</span>.</div></div>
+      <div class="card" style="margin-top:16px"><h2>Connected tools (MCP servers) <span class="right">${x.mcp_installed ? '<span class="badge b-ok">MCP support installed</span>' : '<span class="badge b-warn">MCP support not installed</span>'}</span></h2>
+        ${x.warnings.map(w => `<div class="banner warn">${esc(w)}</div>`).join("")}
+        ${x.mcp_servers.length ? x.mcp_servers.map(s => `<div class="list-item">
+            <div class="row"><b>${esc(s.name)}</b> ${s.connected ? '<span class="badge b-ok">connected</span>' : '<span class="badge b-bad">not connected</span>'}
+              <span class="small muted mono">${esc(s.command)}</span></div>
+            <div class="small" style="margin-top:4px">Agents with access: ${s.grant_to.map(a => `<span class="badge">${esc(a)}</span>`).join(" ") || "none"}</div>
+            <div style="margin-top:6px">${s.tools.map(t => `<span class="chip ${t.access}" title="${esc(t.description)}">${esc(t.name)}</span>`).join("") || '<span class="small muted">No tools discovered yet.</span>'}</div>
+          </div>`).join("")
+          : `<div class="empty" style="text-align:left">No outside tools connected yet.</div>`}
+        <details style="margin-top:12px" ${x.mcp_servers.length ? "" : "open"}><summary>How to connect Business Central or another tool</summary><div class="md small" style="margin-top:8px">
+          <p><b>MCP (Model Context Protocol)</b> is the standard way to give agents access to other systems. Business Central, Dynamics 365 Finance &amp; Operations, Dataverse and many other products have MCP servers.</p>
+          <ol>
+            <li>Install MCP support: <code>pip install -e ".[mcp]"</code></li>
+            <li>Add the server to <code>config/integrations.yaml</code> under <code>mcp_servers</code>: its command, which agents get it (<code>grant_to</code>), and any <code>write_tools</code>.</li>
+            <li>Restart the app. The server's tools appear here, coloured by access level.</li>
+          </ol>
+          <p>Tools are <b>read-only</b> unless listed in <code>write_tools</code>. Write tools <b>always</b> come to you for approval with a brief. Reviewing agents (auditor, controller, security) never get write tools. Full guide: <code>docs/INTEGRATIONS.md</code>.</p>
+        </div></details>
+        <div class="small muted" style="margin-top:10px">Tool colours: <span class="chip">read</span><span class="chip internal">internal</span><span class="chip write">write → needs your approval</span></div>
+      </div>`;
   },
 
   async team(v) {
@@ -669,7 +752,7 @@ const PAGES = {
 };
 
 const TITLES = {dashboard: "Dashboard", approvals: "Approvals", runs: "Runs", ask: "Ask an agent", team: "Team",
-                it: "IT & Security", audit: "Audit trail", settings: "Settings"};
+                it: "IT & Security", audit: "Audit trail", settings: "Settings", integrations: "Integrations"};
 
 async function route() {
   const [, page = "", id] = location.hash.replace(/^#/, "").split("/");

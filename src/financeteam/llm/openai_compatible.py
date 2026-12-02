@@ -47,7 +47,16 @@ class OpenAICompatibleProvider(LLMProvider):
             else:
                 for r in results:
                     out.append({"role": "tool", "tool_call_id": r["tool_call_id"], "content": r["content"]})
-                if texts:
+                # PDFs: most OpenAI-compatible endpoints can't read them, so send the extracted text
+                texts += [f'<attachment name="{b.get("name")}">\n{b.get("fallback_text", "")}\n</attachment>'
+                          for b in m["content"] if b["type"] == "document"]
+                images = [b for b in m["content"] if b["type"] == "image"]
+                if images:
+                    parts: list[dict[str, Any]] = [{"type": "text", "text": "\n".join(texts)}] if texts else []
+                    parts += [{"type": "image_url", "image_url": {"url": f"data:{b['media_type']};base64,{b['data']}"}}
+                              for b in images]
+                    out.append({"role": "user", "content": parts})
+                elif texts:
                     out.append({"role": "user", "content": "\n".join(texts)})
         return out
 

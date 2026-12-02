@@ -46,6 +46,12 @@ class AnthropicProvider(LLMProvider):
             for b in m["content"]:
                 if b["type"] == "text":
                     blocks.append({"type": "text", "text": b["text"]})
+                elif b["type"] == "image":
+                    blocks.append({"type": "image", "source": {"type": "base64", "media_type": b["media_type"],
+                                                               "data": b["data"]}})
+                elif b["type"] == "document":
+                    blocks.append({"type": "document", "title": b.get("name", "document"),
+                                   "source": {"type": "base64", "media_type": b["media_type"], "data": b["data"]}})
                 elif b["type"] == "tool_call":
                     blocks.append({"type": "tool_use", "id": b["id"], "name": b["name"], "input": b["input"]})
                 elif b["type"] == "tool_result":

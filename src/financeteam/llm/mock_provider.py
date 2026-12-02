@@ -73,10 +73,23 @@ class MockProvider(LLMProvider):
             if calls:
                 return LLMResponse(text="Proposing adjusting entries.", tool_calls=calls, usage=usage, model="mock")
 
+        # 2b) if asked to create a spreadsheet/document and the tool exists, make one once
+        if "create_file" in tool_by_name and not any(c["name"] == "create_file" for c in prior_calls) \
+                and re.search(r"\b(excel|spreadsheet|xlsx|workbook|document|docx|word|report|csv)\b", first_text, re.I):
+            return LLMResponse(text="Creating the file.", usage=usage, model="mock", tool_calls=[ToolCall(
+                self._id(), "create_file", {
+                    "filename": f"mock_output_{period}", "format": "xlsx", "title": f"Summary {period}",
+                    "sheets": [{"name": "Summary", "columns": ["Item", "Value"],
+                                "rows": [["Period", period], ["Tool results used", len(results)]]}]})])
+
         # 3) final answer
         lines = [f"[mock model] Summary for {period}:"]
         for r in results:
             lines.append("- " + (r if len(r) <= 400 else r[:400] + " …"))
+        seen = [b.get("name") or b.get("attachment") for b in messages[0]["content"]
+                if b["type"] in ("image", "document") or b.get("attachment")]
+        if seen:
+            lines.append(f"- Read {len(seen)} attachment(s): {', '.join(seen)}")
         if len(lines) == 1:
             lines.append("- No tool data was needed for this task.")
         text = "\n".join(lines)
