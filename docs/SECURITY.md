@@ -35,6 +35,14 @@ The CLI's `--as <person>` flag and the web app's "Acting as" selector are **loca
 - Every change request must be JSON with an `X-FinanceTeam` header, so other websites can't submit forms to it.
 - An approved action can execute only once (it is claimed atomically before running).
 
+## API keys entered in the web app
+
+- A key is tested against the provider's model list first, which uses no tokens. It is saved only if the test passes.
+- It is saved to the local `.env` file, which git ignores (owner-only permissions on macOS/Linux), and loaded into the running app.
+- The full key is never sent back to the browser or written to the audit log. Only a masked form such as `sk-ant-…a1b2` is stored.
+- Only someone holding the **CTO** role can save, remove or switch keys. Every change is audit-logged.
+- Possible upgrade: store keys in the operating system's credential store (Windows Credential Manager or macOS Keychain) instead of `.env`.
+
 ## Reporting a vulnerability
 
 Contact the CTO (@arpitlall20) privately. Do not open a public issue.
